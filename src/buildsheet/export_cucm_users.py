@@ -7,7 +7,12 @@ import pandas as pd
 
 from .worksheet import read_station_review
 from .device_id import controlled_device_name
-from .csvwriter import site_token, site_abbrev_from_group, write_csv
+from .csvwriter import (
+    site_token,
+    site_abbrev_from_group,
+    ImportFile,
+    write_import_files,
+)
 
 # ---------- Config (customer-tunable) ----------
 ROUTE_PARTITION_DEFAULT = "DN-PT"  # used in "PRIMARY EXTENSION"
@@ -61,40 +66,36 @@ def build_user_row(rec: dict) -> dict:
     }
 
 
-def export_users(xlsx_path: Path):
-    """Export CUCM user import CSVs grouped by site."""
-    df = load_station_review(xlsx_path)
-    if df.empty:
-        print("No rows found in Station Review. Nothing to export.")
-        return
+USER_COLUMNS = [
+    "USER ID",
+    "CONTROLLED DEVICE 1",
+    "PRIMARY EXTENSION",
+    "ACCESS CONTROL GROUP 1",
+    "ACCESS CONTROL GROUP 2",
+]
 
+
+def plan_users(df: pd.DataFrame) -> list[ImportFile]:
+    """Build one user-import ImportFile per site from a loaded Station Review frame."""
     if "AD Username" in df.columns:
         df = df[df["AD Username"] != ""].reset_index(drop=True)
-    if df.empty:
-        print("No rows with AD Username found. Nothing to export.")
-        return
 
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
-    # One CSV per Site Name (Group/Site Name)
-    grouping = df.groupby(df["Group/Site Name"])
-    for site_name, group in grouping:
-        out_rows = [build_user_row(rec) for rec in group.to_dict(orient="records")]
-        out_df = pd.DataFrame(out_rows)
-
-        # Keep the template column order
-        cols = [
-            "USER ID",
-            "CONTROLLED DEVICE 1",
-            "PRIMARY EXTENSION",
-            "ACCESS CONTROL GROUP 1",
-            "ACCESS CONTROL GROUP 2",
-        ]
-        out_df = out_df.reindex(columns=cols)
+    files: list[ImportFile] = []
+    for site_name, group in df.groupby(df["Group/Site Name"]):
+        out_df = pd.DataFrame(
+            [build_user_row(rec) for rec in group.to_dict(orient="records")]
+        ).reindex(columns=USER_COLUMNS)
         if out_df.empty:
             continue
-
         token = site_token(site_name, site_abbrev_from_group(group))
-        out_path = OUTPUT_DIR / f"{token}-UserImport.csv"
-        n = write_csv(out_df, out_path, cols)
-        print(f"Wrote {n} rows -> {out_path}")
+        files.append(ImportFile(f"{token}-UserImport.csv", USER_COLUMNS, out_df))
+    return files
+
+
+def export_users(xlsx_path: Path):
+    """Export CUCM user import CSVs grouped by site."""
+    files = plan_users(load_station_review(xlsx_path))
+    if not files:
+        print("CUCM users: nothing to export.")
+        return
+    write_import_files(files, OUTPUT_DIR)

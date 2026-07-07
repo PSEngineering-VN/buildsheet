@@ -13,7 +13,13 @@ from .text import (
 )
 from .worksheet import read_station_review
 from .device_id import softphone_id
-from .csvwriter import site_token, site_abbrev_from_group, write_csv
+from .csvwriter import (
+    site_token,
+    site_abbrev_from_group,
+    ImportFile,
+    write_import_files,
+)
+from .export_cucm_devices import DEVICE_IMPORT_COLUMNS
 
 # ---- Configurable defaults (easy to change per customer) ----
 ROUTE_PARTITION_DEFAULT = "DN-PT"  # Route Partition 1 (fallback)
@@ -173,49 +179,35 @@ def voicemail_partitions(group: pd.DataFrame) -> list[tuple[str, pd.DataFrame]]:
     return parts or [("", group)]
 
 
-def export_softphones(xlsx_path: Path):
-    """Export one softphone CSV per site from the Station Review sheet."""
-    df = load_station_review(xlsx_path)
+def plan_softphones(df: pd.DataFrame) -> list[ImportFile]:
+    """Build one softphone device-import ImportFile per site from a loaded frame."""
+    files: list[ImportFile] = []
     if df.empty:
-        print("No rows found in Station Review. Nothing to export.")
-        return
-
-    # Filter to Softphone rows only
+        return files
     soft = df[df["Phone Model"].str.lower() == "softphone"].copy()
     if soft.empty:
-        print('No "Softphone" rows found. Nothing to export.')
-        return
+        return files
 
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
-    # Group by Site Name to produce one CSV per site
     for site_name, group in soft.groupby(soft["Group/Site Name"]):
         for suffix, vm_group in voicemail_partitions(group):
-            out_rows = [
-                build_row(rec) for rec in vm_group.to_dict(orient="records")
-            ]
-            out_df = pd.DataFrame(out_rows)
-
-            # File name uses Site Abbrev. (no spaces) with hyphen, e.g. <SiteAbbrev>-SoftphoneDeviceImport.csv
+            out_df = pd.DataFrame(
+                [build_row(rec) for rec in vm_group.to_dict(orient="records")]
+            ).reindex(columns=DEVICE_IMPORT_COLUMNS)
             token = site_token(site_name, site_abbrev_from_group(vm_group))
-            out_path = OUTPUT_DIR / f"{token}-Softphone{suffix}DeviceImport.csv"
+            files.append(
+                ImportFile(
+                    f"{token}-Softphone{suffix}DeviceImport.csv",
+                    DEVICE_IMPORT_COLUMNS,
+                    out_df,
+                )
+            )
+    return files
 
-            # Ensure column order matches the CUCM template
-            cols = [
-                "MAC ADDRESS",
-                "DESCRIPTION",
-                "DEVICE POOL",
-                "ROUTE PARTITION 1",
-                "LINE CSS 1",
-                "CSS",
-                "DIRECTORY NUMBER 1",
-                "USER ID 1",
-                "OWNER USER ID",
-                "DISPLAY 1",
-                "ALERTING NAME 1",
-                "LINE TEXT LABEL 1",
-                "LINE DESCRIPTION 1",
-                "EXTERNAL PHONE NUMBER MASK 1",
-            ]
-            n = write_csv(out_df, out_path, cols)
-            print(f"Wrote {n} rows -> {out_path}")
+
+def export_softphones(xlsx_path: Path):
+    """Export one softphone CSV per site from the Station Review sheet."""
+    files = plan_softphones(load_station_review(xlsx_path))
+    if not files:
+        print("CUCM softphones: nothing to export.")
+        return
+    write_import_files(files, OUTPUT_DIR)

@@ -7,7 +7,12 @@ import pandas as pd
 from .text import digits_only
 from .worksheet import read_station_review
 from .device_id import controlled_device_name
-from .csvwriter import site_token, site_abbrev_from_group, write_csv
+from .csvwriter import (
+    site_token,
+    site_abbrev_from_group,
+    ImportFile,
+    write_import_files,
+)
 
 # ---------- Config ----------
 ROUTE_PARTITION_DEFAULT = "DN-PT"  # PARTITION column value
@@ -47,13 +52,11 @@ def build_row(rec: dict) -> dict:
     }
 
 
-def export_line_appear(xlsx_path: Path):
-    """Export per-site line appearance CSVs."""
-    df = load_station_review(xlsx_path)
-    if df.empty:
-        print("No rows found in Station Review. Nothing to export.")
-        return
+LINE_APPEAR_COLUMNS = ["USER ID", "DEVICE", "DIRECTORY NUMBER", "PARTITION"]
 
+
+def plan_line_appear(df: pd.DataFrame) -> list[ImportFile]:
+    """Build one line-appearance ImportFile per site from a loaded Station Review frame."""
     if "AD Username" in df.columns:
         df = df[df["AD Username"] != ""]
     if "DID" in df.columns:
@@ -61,22 +64,25 @@ def export_line_appear(xlsx_path: Path):
     if {"Phone Model", "Phone MAC Address"}.issubset(df.columns):
         df = df[(df["Phone Model"] != "") | (df["Phone MAC Address"] != "")]
     df = df.reset_index(drop=True)
-    if df.empty:
-        print("No rows with required line appearance data. Nothing to export.")
-        return
 
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
-    # One CSV per Site Name
+    files: list[ImportFile] = []
     for site_name, group in df.groupby(df["Group/Site Name"]):
-        out_rows = [build_row(rec) for rec in group.to_dict(orient="records")]
-        out_df = pd.DataFrame(out_rows)
-        cols = ["USER ID", "DEVICE", "DIRECTORY NUMBER", "PARTITION"]
-        out_df = out_df.reindex(columns=cols)
+        out_df = pd.DataFrame(
+            [build_row(rec) for rec in group.to_dict(orient="records")]
+        ).reindex(columns=LINE_APPEAR_COLUMNS)
         if out_df.empty:
             continue
-
         token = site_token(site_name, site_abbrev_from_group(group))
-        out_path = OUTPUT_DIR / f"{token}-LineAppearImport.csv"
-        n = write_csv(out_df, out_path, cols)
-        print(f"Wrote {n} rows -> {out_path}")
+        files.append(
+            ImportFile(f"{token}-LineAppearImport.csv", LINE_APPEAR_COLUMNS, out_df)
+        )
+    return files
+
+
+def export_line_appear(xlsx_path: Path):
+    """Export per-site line appearance CSVs."""
+    files = plan_line_appear(load_station_review(xlsx_path))
+    if not files:
+        print("CUCM line appearance: nothing to export.")
+        return
+    write_import_files(files, OUTPUT_DIR)

@@ -10,6 +10,7 @@ in one place instead of being re-derived in every exporter.
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
@@ -17,6 +18,28 @@ import pandas as pd
 from .text import clean_str_series
 
 _UNSAFE = r"[\\/:*?\"<>|]"
+
+
+@dataclass
+class ImportFile:
+    """One output CSV as a value: its filename, column order, and rows.
+
+    Exporters produce these without touching the filesystem, so their mapping
+    logic can be exercised in memory. :func:`write_import_files` performs the I/O.
+    """
+
+    filename: str
+    columns: list[str]
+    rows: pd.DataFrame
+
+
+def write_import_files(files: list[ImportFile], output_dir: Path) -> None:
+    """Write each :class:`ImportFile` under ``output_dir`` in its column order."""
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for f in files:
+        path = output_dir / f.filename
+        n = write_csv(f.rows, path, f.columns)
+        print(f"Wrote {n} rows -> {path}")
 
 
 def sanitize_token(value: str) -> str:

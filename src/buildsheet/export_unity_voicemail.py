@@ -6,7 +6,12 @@ import pandas as pd
 
 from .text import digits_only, only_letters
 from .worksheet import read_station_review
-from .csvwriter import site_token, site_abbrev_from_group
+from .csvwriter import (
+    site_token,
+    site_abbrev_from_group,
+    ImportFile,
+    write_import_files,
+)
 
 # ---------- Config ----------
 COS_DISPLAY_NAME_DEFAULT = "Voice Mail User COS AMER"
@@ -70,73 +75,78 @@ def build_row(rec: dict, cos_display_name: str) -> dict:
     }
 
 
-def export_unity_voicemail(
-    xlsx_path: Path, cos_display_name: str = COS_DISPLAY_NAME_DEFAULT
-):
-    """Export Unity voicemail CSVs grouped by site with optional COS override."""
-    df = load_station_review(xlsx_path)
+UNITY_COLUMNS = [
+    "Alias",
+    "DisplayName",
+    "EmailAddress",
+    "MailName",
+    "FirstName",
+    "LastName",
+    "CosDisplayName",
+    "Extension",
+    "Extension_Alt1",
+    "Extension_Alt1_Partition",
+]
+LDAP_COLUMNS = ["alias", "LdapCcmUserId"]
+_STRIP_COLUMNS = [
+    "Alias",
+    "MailName",
+    "DisplayName",
+    "EmailAddress",
+    "FirstName",
+    "LastName",
+    "CosDisplayName",
+]
+
+
+def plan_unity_voicemail(
+    df: pd.DataFrame, cos_display_name: str = COS_DISPLAY_NAME_DEFAULT
+) -> list[ImportFile]:
+    """Build the Unity import + LDAP ImportFiles per site from a loaded frame."""
+    files: list[ImportFile] = []
     if df.empty:
-        print("No rows found in Station Review. Nothing to export.")
-        return
-
-    # Filter to users with Voicemail = Y / Yes
-    mask_vm = df["Voicemail (Y/N)"].apply(wants_voicemail)
-    vm_df = df[mask_vm].copy()
+        return files
+    vm_df = df[df["Voicemail (Y/N)"].apply(wants_voicemail)].copy()
     if vm_df.empty:
-        print("No rows with Voicemail=Y/Yes. Nothing to export.")
-        return
+        return files
 
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
-    # One CSV per Site Name
     for site_name, group in vm_df.groupby(vm_df["Group/Site Name"]):
-        out_rows = [
-            build_row(rec, cos_display_name) for rec in group.to_dict(orient="records")
-        ]
-        out_df = pd.DataFrame(out_rows)
+        out_df = pd.DataFrame(
+            [build_row(rec, cos_display_name) for rec in group.to_dict(orient="records")]
+        ).reindex(columns=UNITY_COLUMNS)
 
-        # Keep template column order
-        cols = [
-            "Alias",
-            "DisplayName",
-            "EmailAddress",
-            "MailName",
-            "FirstName",
-            "LastName",
-            "CosDisplayName",
-            "Extension",
-            "Extension_Alt1",
-            "Extension_Alt1_Partition",
-        ]
-        out_df = out_df.reindex(columns=cols)
-
-        token = site_token(site_name, site_abbrev_from_group(group))
-        out_path = OUTPUT_DIR / f"{token}-UnityVoicemailImport.csv"
-        # --- Dedupe & normalize (Unity) ---
         # Normalize fields to avoid false duplicates from casing/spacing/formatting
-        out_df["Alias"] = out_df["Alias"].astype(str).str.strip()
-        out_df["MailName"] = out_df["MailName"].astype(str).str.strip()
-        out_df["DisplayName"] = out_df["DisplayName"].astype(str).str.strip()
-        out_df["EmailAddress"] = out_df["EmailAddress"].astype(str).str.strip()
-        out_df["FirstName"] = out_df["FirstName"].astype(str).str.strip()
-        out_df["LastName"] = out_df["LastName"].astype(str).str.strip()
-        out_df["CosDisplayName"] = out_df["CosDisplayName"].astype(str).str.strip()
+        for col in _STRIP_COLUMNS:
+            out_df[col] = out_df[col].astype(str).str.strip()
         out_df["Extension"] = (
             out_df["Extension"].astype(str).str.replace(r"\D", "", regex=True)
         )
 
-        # Dedupe by Alias (MailName mirrors Alias)
-        out_df.drop_duplicates(subset=["Alias"], keep="first", inplace=True)
-
-        # Drop empty aliases (Unity requires an alias)
+        # Dedupe by Alias (MailName mirrors Alias); Unity requires a non-empty alias
+        out_df = out_df.drop_duplicates(subset=["Alias"], keep="first")
         out_df = out_df[out_df["Alias"] != ""]
-        out_df.to_csv(out_path, index=False)
-        print(f"Wrote {len(out_df)} rows -> {out_path}")
+
+        token = site_token(site_name, site_abbrev_from_group(group))
+        files.append(
+            ImportFile(f"{token}-UnityVoicemailImport.csv", UNITY_COLUMNS, out_df)
+        )
 
         # Secondary alias export for provisioning
         ldap_df = out_df[["Alias"]].copy()
         ldap_df.rename(columns={"Alias": "alias"}, inplace=True)
         ldap_df["LdapCcmUserId"] = ldap_df["alias"]
-        ldap_path = OUTPUT_DIR / f"{token}-UnityVoicemailLDAP.csv"
-        ldap_df.to_csv(ldap_path, index=False)
-        print(f"Wrote {len(ldap_df)} rows -> {ldap_path}")
+        files.append(
+            ImportFile(f"{token}-UnityVoicemailLDAP.csv", LDAP_COLUMNS, ldap_df)
+        )
+    return files
+
+
+def export_unity_voicemail(
+    xlsx_path: Path, cos_display_name: str = COS_DISPLAY_NAME_DEFAULT
+):
+    """Export Unity voicemail CSVs grouped by site with optional COS override."""
+    files = plan_unity_voicemail(load_station_review(xlsx_path), cos_display_name)
+    if not files:
+        print("CUCM unity voicemail: nothing to export.")
+        return
+    write_import_files(files, OUTPUT_DIR)

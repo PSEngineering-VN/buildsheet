@@ -18,7 +18,13 @@ from .text import (
 )
 from .worksheet import read_station_review
 from .device_id import mac_address_field
-from .csvwriter import site_token, site_abbrev_from_group, sanitize_token, write_csv
+from .csvwriter import (
+    site_token,
+    site_abbrev_from_group,
+    sanitize_token,
+    ImportFile,
+    write_import_files,
+)
 
 # ---------- Customer-tunable defaults ----------
 ROUTE_PARTITION_DEFAULT = "DN-PT"  # Route Partition 1 fallback
@@ -178,53 +184,57 @@ def voicemail_partitions(group: pd.DataFrame) -> list[tuple[str, pd.DataFrame]]:
     return parts or [("", group)]
 
 
-def export_devices(xlsx_path: Path):
-    """Generate device import CSVs grouped by site and phone model."""
-    df = load_station_review(xlsx_path)
-    if df.empty:
-        print("No rows found in Station Review. Nothing to export.")
-        return
+# Column order matching the CUCM Device Import template (shared by the softphone
+# and non-softphone exporters, which import this constant).
+DEVICE_IMPORT_COLUMNS = [
+    "MAC ADDRESS",
+    "DESCRIPTION",
+    "DEVICE POOL",
+    "ROUTE PARTITION 1",
+    "LINE CSS 1",
+    "CSS",
+    "DIRECTORY NUMBER 1",
+    "USER ID 1",
+    "OWNER USER ID",
+    "DISPLAY 1",
+    "ALERTING NAME 1",
+    "LINE TEXT LABEL 1",
+    "LINE DESCRIPTION 1",
+    "EXTERNAL PHONE NUMBER MASK 1",
+]
 
+
+def plan_devices(df: pd.DataFrame) -> list[ImportFile]:
+    """Build device-import ImportFiles per (site, phone model) from a loaded frame."""
     # We export ALL rows that have a Phone Model value (Softphone and others)
-    mask = df["Phone Model"].str.len() > 0
-    df2 = df[mask].copy()
+    df2 = df[df["Phone Model"].str.len() > 0].copy() if not df.empty else df
+
+    files: list[ImportFile] = []
     if df2.empty:
-        print("No rows with Phone Model found.")
-        return
-
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
-    # One CSV per (Site Name, Phone Model)
-    grouping = df2.groupby([df2["Group/Site Name"], df2["Phone Model"]])
-
-    for (site_name, phone_model), group in grouping:
+        return files
+    for (site_name, phone_model), group in df2.groupby(
+        [df2["Group/Site Name"], df2["Phone Model"]]
+    ):
         for suffix, vm_group in voicemail_partitions(group):
-            out_rows = [
-                build_row(rec) for rec in vm_group.to_dict(orient="records")
-            ]
-            out_df = pd.DataFrame(out_rows)
-
-            # File name uses Site Abbrev. (no spaces) with hyphen separator, e.g. <SiteAbbrev>-<Model>DeviceImport.csv
+            out_df = pd.DataFrame(
+                [build_row(rec) for rec in vm_group.to_dict(orient="records")]
+            ).reindex(columns=DEVICE_IMPORT_COLUMNS)
             token = site_token(site_name, site_abbrev_from_group(vm_group))
             safe_model = sanitize_token(phone_model) or "UnknownModel"
-            out_path = OUTPUT_DIR / f"{token}-{safe_model}{suffix}DeviceImport.csv"
+            files.append(
+                ImportFile(
+                    f"{token}-{safe_model}{suffix}DeviceImport.csv",
+                    DEVICE_IMPORT_COLUMNS,
+                    out_df,
+                )
+            )
+    return files
 
-            # Column order to match your CUCM Device Import template
-            cols = [
-                "MAC ADDRESS",
-                "DESCRIPTION",
-                "DEVICE POOL",
-                "ROUTE PARTITION 1",
-                "LINE CSS 1",
-                "CSS",
-                "DIRECTORY NUMBER 1",
-                "USER ID 1",
-                "OWNER USER ID",
-                "DISPLAY 1",
-                "ALERTING NAME 1",
-                "LINE TEXT LABEL 1",
-                "LINE DESCRIPTION 1",
-                "EXTERNAL PHONE NUMBER MASK 1",
-            ]
-            n = write_csv(out_df, out_path, cols)
-            print(f"Wrote {n} rows -> {out_path}")
+
+def export_devices(xlsx_path: Path):
+    """Generate device import CSVs grouped by site and phone model."""
+    files = plan_devices(load_station_review(xlsx_path))
+    if not files:
+        print("CUCM devices: nothing to export.")
+        return
+    write_import_files(files, OUTPUT_DIR)
