@@ -8,12 +8,11 @@ import pandas as pd
 from .text import (
     clean_str_series,
     digits_only,
-    only_letters,
-    first_n_letters,
     last_n_digits,
     limit_len,
 )
 from .worksheet import read_station_review
+from .device_id import softphone_id
 
 # ---- Configurable defaults (easy to change per customer) ----
 ROUTE_PARTITION_DEFAULT = "DN-PT"  # Route Partition 1 (fallback)
@@ -50,13 +49,6 @@ def load_station_review(xlsx_path: Path) -> pd.DataFrame:
 def only_letters_digits(s: str) -> str:
     """Return ``s`` containing only alphanumeric characters."""
     return re.sub(r"[^A-Za-z0-9]", "", s or "")
-
-
-def build_softphone_mac(first_name: str, last_name: str) -> str:
-    """Construct the CUCM softphone MAC value for a user."""
-    # "CSF" + first 3 letters of first name + last name, max 15 chars
-    mac = ("CSF" + first_n_letters(first_name, 3) + only_letters(last_name)).upper()
-    return mac[:15]
 
 
 def external_mask_from_outbound_caller_id(
@@ -117,7 +109,7 @@ def build_row(record: dict) -> dict:
     dial_perm = str(record.get("Dialing Permissions", "")).strip()
 
     # Compute fields
-    mac_addr = build_softphone_mac(first, last)
+    mac_addr = softphone_id(first, last)
 
     display_name = limit_len(f"{first} {last}".strip(), 30)
     ext_last_n = last_n_digits(dn, EXT_LAST_N_DEFAULT)

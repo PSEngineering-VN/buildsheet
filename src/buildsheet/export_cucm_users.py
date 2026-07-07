@@ -5,12 +5,9 @@ from pathlib import Path
 import re
 import pandas as pd
 
-from .text import (
-    clean_str_series,
-    only_letters,
-    first_n_letters,
-)
+from .text import clean_str_series
 from .worksheet import read_station_review
+from .device_id import controlled_device_name
 
 # ---------- Config (customer-tunable) ----------
 ROUTE_PARTITION_DEFAULT = "DN-PT"  # used in "PRIMARY EXTENSION"
@@ -34,19 +31,6 @@ def load_station_review(xlsx_path: Path) -> pd.DataFrame:
     )
 
 
-def device_name_for_row(phone_model: str, first: str, last: str, mac_input: str) -> str:
-    """Derive the CUCM device name that will be linked to the user."""
-    model = (phone_model or "").strip().lower()
-    if model == "softphone":
-        # CSF + first3(first) + last ; max 15 chars; letters only in name parts
-        name = ("CSF" + first_n_letters(first, 3) + only_letters(last)).upper()
-        return name[:15]
-    # Non-softphone: SEP + 12-hex MAC (delims stripped)
-    mac_hex = re.sub(r"[^A-Fa-f0-9]", "", mac_input or "").upper()
-    mac_hex = mac_hex[:12]  # ensure at most 12 hex chars
-    return "SEP" + mac_hex  # SEP + 12 = 15 chars when full MAC provided
-
-
 def primary_extension(did: str, route_partition: str) -> str:
     """Render the user's primary extension string for CUCM import."""
     did_digits = re.sub(r"\D", "", did or "")
@@ -65,7 +49,7 @@ def build_user_row(rec: dict) -> dict:
     mac_input = str(rec.get("Phone MAC Address", "")).strip()
     did = str(rec.get("DID", "")).strip()
 
-    controlled_device = device_name_for_row(phone_model, first, last, mac_input)
+    controlled_device = controlled_device_name(phone_model, first, last, mac_input)
     prim_ext = primary_extension(did, ROUTE_PARTITION_DEFAULT)
 
     return {

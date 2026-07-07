@@ -12,6 +12,7 @@ from .text import (
     limit_len,
 )
 from .worksheet import read_station_review
+from .device_id import mac_address_field
 
 # -------- Config (customer-tunable) --------
 ROUTE_PARTITION_DEFAULT = "DN-PT"
@@ -102,11 +103,9 @@ def build_row(record: dict) -> dict:
     ad_user = str(record.get("AD Username", "")).strip()
     dial_perm = str(record.get("Dialing Permissions", "")).strip()
     mac_input = str(record.get("Phone MAC Address", "")).strip()
+    phone_model = str(record.get("Phone Model", "")).strip()
 
-    # Non-Softphone: use provided MAC, normalize to uppercase, strip non-hex/delims
-    mac_addr = re.sub(r"[^A-Fa-f0-9]", "", mac_input).upper()
-    # If user provided colons/dashes, we removed them. CUCM accepts hex w/o delimiters.
-    mac_addr = mac_addr[:15]  # CUCM limit per your rule (though 12 is typical)
+    mac_addr = mac_address_field(phone_model, first, last, mac_input)
 
     display_name = limit_len(f"{first} {last}".strip(), 30)
     ext_last_n = last_n_digits(dn, EXT_LAST_N_DEFAULT)

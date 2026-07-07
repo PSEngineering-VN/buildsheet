@@ -14,12 +14,11 @@ import pandas as pd
 from .text import (
     clean_str_series,
     digits_only,
-    only_letters,
-    first_n_letters,
     last_n_digits,
     limit_len,
 )
 from .worksheet import read_station_review
+from .device_id import mac_address_field
 
 # ---------- Customer-tunable defaults ----------
 ROUTE_PARTITION_DEFAULT = "DN-PT"  # Route Partition 1 fallback
@@ -98,21 +97,6 @@ def line_css_from_permissions(perm: str, default_css: str) -> str:
     return mapping.get(val, default_css) if val else default_css
 
 
-def build_mac(phone_model: str, first: str, last: str, mac_input: str) -> str:
-    """Return a CUCM-compliant MAC address, handling softphones specially."""
-    """
-    Softphone: "CSF" + first 3 letters of first name + last name, max 15 chars (letters only for name parts).
-    Others: use provided MAC (hex), stripped of delimiters, uppercased; capped to 15 per your rule.
-    """
-    model = (phone_model or "").strip().lower()
-    if model == "softphone":
-        mac = ("CSF" + first_n_letters(first, 3) + only_letters(last)).upper()
-        return mac[:15]
-    # Non-Softphone: normalize to hex, strip any delimiters
-    mac_hex = re.sub(r"[^A-Fa-f0-9]", "", mac_input or "").upper()
-    return mac_hex[:15]
-
-
 def build_row(record: dict) -> dict:
     """Construct a CUCM device import row from a Station Review record."""
     first = str(record.get("First Name", "")).strip()
@@ -131,7 +115,7 @@ def build_row(record: dict) -> dict:
     ad_user = str(record.get("AD Username", "")).strip()
     dial_perm = str(record.get("Dialing Permissions", "")).strip()
 
-    mac_addr = build_mac(phone_model, first, last, mac_input)
+    mac_addr = mac_address_field(phone_model, first, last, mac_input)
 
     display_name = limit_len(f"{first} {last}".strip(), 30)
     ext_last_n = last_n_digits(dn, EXT_LAST_N_DEFAULT)

@@ -8,10 +8,9 @@ import pandas as pd
 from .text import (
     clean_str_series,
     digits_only,
-    only_letters,
-    first_n_letters,
 )
 from .worksheet import read_station_review
+from .device_id import controlled_device_name
 
 # ---------- Config ----------
 ROUTE_PARTITION_DEFAULT = "DN-PT"  # PARTITION column value
@@ -34,16 +33,6 @@ def load_station_review(xlsx_path: Path) -> pd.DataFrame:
     )
 
 
-def device_name_for_row(phone_model: str, first: str, last: str, mac_input: str) -> str:
-    """Compute the CUCM device name associated with a user."""
-    model = (phone_model or "").strip().lower()
-    if model == "softphone":
-        name = ("CSF" + first_n_letters(first, 3) + only_letters(last)).upper()
-        return name[:15]
-    mac_hex = re.sub(r"[^A-Fa-f0-9]", "", mac_input or "").upper()[:12]
-    return "SEP" + mac_hex
-
-
 def build_row(rec: dict) -> dict:
     """Construct a CUCM line appearance row from a Station Review record."""
     first = str(rec.get("First Name", "")).strip()
@@ -55,7 +44,7 @@ def build_row(rec: dict) -> dict:
 
     return {
         "USER ID": ad_user,
-        "DEVICE": device_name_for_row(phone_model, first, last, mac_input),
+        "DEVICE": controlled_device_name(phone_model, first, last, mac_input),
         "DIRECTORY NUMBER": did,
         "PARTITION": ROUTE_PARTITION_DEFAULT,
     }
