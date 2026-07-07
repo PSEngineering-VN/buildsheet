@@ -6,7 +6,6 @@ import re
 import pandas as pd
 
 from .text import (
-    normalize_cell,
     clean_str_series,
     digits_only,
     only_letters,
@@ -14,6 +13,7 @@ from .text import (
     last_n_digits,
     limit_len,
 )
+from .worksheet import read_station_review
 
 # ---- Configurable defaults (easy to change per customer) ----
 ROUTE_PARTITION_DEFAULT = "DN-PT"  # Route Partition 1 (fallback)
@@ -22,65 +22,29 @@ DEVICE_POOL_SUFFIX = "-DP"  # Site Abbrev. + suffix
 CSS_SUFFIX = "Device-CSS"  # Site Abbrev. + suffix
 EXT_LAST_N_DEFAULT = 4  # how many digits of the extension to show in DESCRIPTION
 
-SHEET_NAME = "Station Review"
 OUTPUT_DIR = Path("data/output/cisco_call_manager")
-
-
-def drop_effectively_empty_rows(df: pd.DataFrame) -> pd.DataFrame:
-    """Strip rows that become empty once normalised."""
-    if df.empty:
-        return df
-    normalized = df.applymap(normalize_cell)
-    empty_mask = normalized.apply(lambda row: (row == "").all(), axis=1)
-    return df.loc[~empty_mask].reset_index(drop=True)
-
-
-# ---- Helpers ----
-def normalize_header_cell(x: str) -> str:
-    """Collapse whitespace and strip header values to a single line."""
-    if pd.isna(x):
-        return ""
-    s = str(x).replace("\n", " ").replace("\r", " ").strip()
-    return " ".join(s.split())
 
 
 def load_station_review(xlsx_path: Path) -> pd.DataFrame:
     """Load and clean the Station Review worksheet used for softphones."""
-    raw = pd.read_excel(xlsx_path, sheet_name=SHEET_NAME, header=None)
-    # pick header row as the one with most non-nulls in first 10 rows
-    header_row_idx, best = None, -1
-    for i in range(min(10, len(raw))):
-        c = raw.iloc[i].notna().sum()
-        if c > best:
-            best, header_row_idx = c, i
-    headers = raw.iloc[header_row_idx].apply(normalize_header_cell).tolist()
-    df = raw.iloc[header_row_idx + 1 :].reset_index(drop=True)
-    df.columns = headers
-    # drop unnamed/empty columns & all-empty rows
-    keep_cols = [c for c in df.columns if c and not c.startswith("Unnamed")]
-    df = df.loc[:, keep_cols].dropna(how="all").reset_index(drop=True)
-    df = drop_effectively_empty_rows(df)
-
-    for col in [
-        "First Name",
-        "Last Name",
-        "AD Username",
-        "Group/Site Name",
-        "Site Abbrev.",
-        "Phone Model",
-        "Directory Number / Extension",
-        "DID",
-        "Outbound Caller ID",
-        "Dialing Permissions",
-        "External Phone Number Mask",
-        "External Mask",
-        "Voicemail (Y/N)",
-    ]:
-        if col in df.columns:
-            df[col] = clean_str_series(df[col])
-    if "Group/Site Name" in df.columns:
-        df = df[df["Group/Site Name"] != ""].reset_index(drop=True)
-    return df
+    return read_station_review(
+        xlsx_path,
+        [
+            "First Name",
+            "Last Name",
+            "AD Username",
+            "Group/Site Name",
+            "Site Abbrev.",
+            "Phone Model",
+            "Directory Number / Extension",
+            "DID",
+            "Outbound Caller ID",
+            "Dialing Permissions",
+            "External Phone Number Mask",
+            "External Mask",
+            "Voicemail (Y/N)",
+        ],
+    )
 
 
 def only_letters_digits(s: str) -> str:

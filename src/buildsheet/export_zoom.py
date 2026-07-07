@@ -25,6 +25,7 @@ from .text import (
     digits_only as _digits_only,
     last_n_digits as _last_n_digits,
 )
+from .worksheet import detect_and_clean, resolve_sheet_name
 
 warnings.filterwarnings(
     "ignore",
@@ -35,14 +36,6 @@ warnings.filterwarnings(
 
 DEFAULT_XLSX = "data/input/Verinext - Zoom Buildsheet.xlsx"
 OUT_DIR = Path("data/output/zoom")
-
-
-def _drop_effectively_empty_rows(df: pd.DataFrame) -> pd.DataFrame:
-    if df.empty:
-        return df
-    normalized = df.apply(lambda col: col.map(_normalize_cell))
-    empty_mask = normalized.apply(lambda row: (row == "").all(), axis=1)
-    return normalized.loc[~empty_mask].reset_index(drop=True)
 
 
 def _sanitize_token(value: str) -> str:
@@ -104,44 +97,16 @@ COLS_DEVICES = {
 # ============================================================================
 
 
-def _normalize_header_cell(x: str) -> str:
-    """Normalise a candidate header cell into a single trimmed line of text."""
-    if pd.isna(x):
-        return ""
-    s = str(x).replace("\n", " ").replace("\r", " ").strip()
-    return " ".join(s.split())
-
-
-def _resolve_sheet_name(names: list[str], desired: str) -> str:
-    """Resolve ``desired`` against ``names`` using case- and substring-matching."""
-    if desired in names:
-        return desired
-    desired_lower = desired.lower()
-    for name in names:
-        if name.lower() == desired_lower:
-            return name
-    for name in names:
-        if desired_lower in name.lower():
-            return name
-    raise ValueError(
-        f"Worksheet named '{desired}' not found. Available sheets: {names}"
-    )
-
-
 def _prepare_dataframe(raw: pd.DataFrame) -> pd.DataFrame:
-    """Return a cleaned dataframe with detected headers and empty rows removed."""
-    header_row_idx, best = None, -1
-    for i in range(min(10, len(raw))):
-        c = raw.iloc[i].notna().sum()
-        if c > best:
-            best, header_row_idx = c, i
-    headers = raw.iloc[header_row_idx].apply(_normalize_header_cell).tolist()
-    df = raw.iloc[header_row_idx + 1 :].reset_index(drop=True)
-    df.columns = headers
-    keep_cols = [c for c in df.columns if c and not c.startswith("Unnamed")]
-    df = df.loc[:, keep_cols].dropna(how="all").reset_index(drop=True)
-    df = _drop_effectively_empty_rows(df)
-    return df
+    """Return a cleaned dataframe with detected headers and empty rows removed.
+
+    Cells are fully normalised to strings (Zoom's historical behaviour) after the
+    shared reader detects the header row and drops empty rows.
+    """
+    df = detect_and_clean(raw)
+    if df.empty:
+        return df
+    return df.apply(lambda col: col.map(_normalize_cell))
 
 
 def _read_sheet(
@@ -156,7 +121,7 @@ def _read_sheet(
     xl = pd.ExcelFile(xlsx)
     resolved_name = None
     try:
-        resolved_name = _resolve_sheet_name(xl.sheet_names, sheet_name)
+        resolved_name = resolve_sheet_name(xl.sheet_names, sheet_name)
     except ValueError:
         if required_columns:
             for candidate in xl.sheet_names:
