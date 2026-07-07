@@ -5,6 +5,14 @@ from pathlib import Path
 import re
 import pandas as pd
 
+from .text import (
+    normalize_cell,
+    clean_str_series,
+    digits_only,
+    last_n_digits,
+    limit_len,
+)
+
 # -------- Config (customer-tunable) --------
 ROUTE_PARTITION_DEFAULT = "DN-PT"
 LINE_CSS_DEFAULT = "National-CSS"
@@ -14,24 +22,6 @@ EXT_LAST_N_DEFAULT = 4  # description uses last N digits of extension
 
 SHEET_NAME = "Station Review"
 OUTPUT_DIR = Path("data/output/cisco_call_manager")
-
-
-EMPTY_MARKERS = {"", "nan", "none", "null", "na", "n/a"}
-
-
-def normalize_cell(value: object) -> str:
-    """Normalise a cell to a trimmed string, treating markers as empty."""
-    if pd.isna(value):
-        return ""
-    text = str(value).strip()
-    return "" if text.lower() in EMPTY_MARKERS else text
-
-
-def clean_str_series(series: pd.Series) -> pd.Series:
-    """Apply :func:`normalize_cell` to a pandas ``Series``."""
-    if series.empty:
-        return series
-    return series.map(normalize_cell)
 
 
 def drop_effectively_empty_rows(df: pd.DataFrame) -> pd.DataFrame:
@@ -89,30 +79,6 @@ def load_station_review(xlsx_path: Path) -> pd.DataFrame:
     if "Group/Site Name" in df.columns:
         df = df[df["Group/Site Name"] != ""].reset_index(drop=True)
     return df
-
-
-def only_letters(s: str) -> str:
-    """Strip non-letter characters from ``s``."""
-    return re.sub(r"[^A-Za-z]", "", s or "")
-
-
-def digits_only(s: str) -> str:
-    """Return only the digits contained in ``s``."""
-    if s is None or (isinstance(s, float) and pd.isna(s)):
-        return ""
-    return re.sub(r"\D", "", str(s))
-
-
-def last_n_digits(s: str, n: int) -> str:
-    """Return the last ``n`` digits from ``s``."""
-    d = digits_only(s)
-    return d[-n:] if len(d) >= n else d
-
-
-def limit_len(s: str, n: int) -> str:
-    """Trim ``s`` to ``n`` characters, handling ``None`` input."""
-    s = s or ""
-    return s[:n]
 
 
 def external_mask_from_outbound_caller_id(

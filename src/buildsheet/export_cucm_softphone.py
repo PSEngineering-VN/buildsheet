@@ -5,6 +5,16 @@ from pathlib import Path
 import re
 import pandas as pd
 
+from .text import (
+    normalize_cell,
+    clean_str_series,
+    digits_only,
+    only_letters,
+    first_n_letters,
+    last_n_digits,
+    limit_len,
+)
+
 # ---- Configurable defaults (easy to change per customer) ----
 ROUTE_PARTITION_DEFAULT = "DN-PT"  # Route Partition 1 (fallback)
 LINE_CSS_DEFAULT = "National-CSS"  # Line CSS 1 (fallback if Dialing Permissions empty)
@@ -14,24 +24,6 @@ EXT_LAST_N_DEFAULT = 4  # how many digits of the extension to show in DESCRIPTIO
 
 SHEET_NAME = "Station Review"
 OUTPUT_DIR = Path("data/output/cisco_call_manager")
-
-
-EMPTY_MARKERS = {"", "nan", "none", "null", "na", "n/a"}
-
-
-def normalize_cell(value: object) -> str:
-    """Return a trimmed string for ``value`` or ``""`` when considered empty."""
-    if pd.isna(value):
-        return ""
-    text = str(value).strip()
-    return "" if text.lower() in EMPTY_MARKERS else text
-
-
-def clean_str_series(series: pd.Series) -> pd.Series:
-    """Apply :func:`normalize_cell` to each value in ``series``."""
-    if series.empty:
-        return series
-    return series.map(normalize_cell)
 
 
 def drop_effectively_empty_rows(df: pd.DataFrame) -> pd.DataFrame:
@@ -91,31 +83,9 @@ def load_station_review(xlsx_path: Path) -> pd.DataFrame:
     return df
 
 
-def only_letters(s: str) -> str:
-    """Return ``s`` with any non-letter characters stripped."""
-    return re.sub(r"[^A-Za-z]", "", s or "")
-
-
 def only_letters_digits(s: str) -> str:
     """Return ``s`` containing only alphanumeric characters."""
     return re.sub(r"[^A-Za-z0-9]", "", s or "")
-
-
-def first_n_letters(s: str, n: int) -> str:
-    """Return the first ``n`` letters in ``s``."""
-    return only_letters(s)[:n]
-
-
-def last_n_digits(s: str, n: int) -> str:
-    """Return the last ``n`` digits from ``s``."""
-    d = digits_only(s)
-    return d[-n:] if len(d) >= n else d
-
-
-def limit_len(s: str, n: int) -> str:
-    """Trim ``s`` to ``n`` characters, handling ``None`` gracefully."""
-    s = s or ""
-    return s[:n]
 
 
 def build_softphone_mac(first_name: str, last_name: str) -> str:
@@ -123,13 +93,6 @@ def build_softphone_mac(first_name: str, last_name: str) -> str:
     # "CSF" + first 3 letters of first name + last name, max 15 chars
     mac = ("CSF" + first_n_letters(first_name, 3) + only_letters(last_name)).upper()
     return mac[:15]
-
-
-def digits_only(s: str) -> str:
-    """Return the digits present in ``s`` or ``""`` when none exist."""
-    if s is None or (isinstance(s, float) and pd.isna(s)):
-        return ""
-    return re.sub(r"\D", "", str(s))
 
 
 def external_mask_from_outbound_caller_id(

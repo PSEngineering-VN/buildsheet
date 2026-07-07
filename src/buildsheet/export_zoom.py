@@ -19,6 +19,13 @@ import re
 import warnings
 import pandas as pd
 
+from .text import (
+    normalize_cell as _normalize_cell,
+    clean_str_series as _clean_series,
+    digits_only as _digits_only,
+    last_n_digits as _last_n_digits,
+)
+
 warnings.filterwarnings(
     "ignore",
     message="Data Validation extension is not supported and will be removed",
@@ -28,22 +35,6 @@ warnings.filterwarnings(
 
 DEFAULT_XLSX = "data/input/Verinext - Zoom Buildsheet.xlsx"
 OUT_DIR = Path("data/output/zoom")
-
-
-EMPTY_MARKERS = {"", "nan", "none", "null", "na", "n/a"}
-
-
-def _normalize_cell(value: object) -> str:
-    if pd.isna(value):
-        return ""
-    text = str(value).strip()
-    return "" if text.lower() in EMPTY_MARKERS else text
-
-
-def _clean_series(series: pd.Series) -> pd.Series:
-    if series.empty:
-        return series
-    return series.map(_normalize_cell)
 
 
 def _drop_effectively_empty_rows(df: pd.DataFrame) -> pd.DataFrame:
@@ -180,13 +171,6 @@ def _read_sheet(
     return _prepare_dataframe(raw), resolved_name
 
 
-def _digits_only(x: str) -> str:
-    """Strip any non-digit characters from ``x`` and return the remaining digits."""
-    if x is None or (isinstance(x, float) and pd.isna(x)):
-        return ""
-    return re.sub(r"\D", "", str(x))
-
-
 def _norm_mac(x: str) -> str:
     """Return an uppercase hex-only representation of a MAC address value."""
     return re.sub(r"[^A-Fa-f0-9]", "", str(x) if pd.notna(x) else "").upper()
@@ -198,12 +182,6 @@ def _split_phone_model(s: str) -> tuple[str, str]:
     manufacturer = tokens[0] if tokens else ""
     model = tokens[1].lower() if len(tokens) > 1 else ""
     return manufacturer, model
-
-
-def _last_n_digits(value: str, n: int = 4) -> str:
-    """Return the last ``n`` digits from ``value`` (or ``""`` when absent)."""
-    digits = _digits_only(value)
-    return digits[-n:] if digits else ""
 
 
 def _require_columns(

@@ -5,30 +5,19 @@ from pathlib import Path
 import re
 import pandas as pd
 
+from .text import (
+    normalize_cell,
+    clean_str_series,
+    digits_only,
+    only_letters,
+)
+
 # ---------- Config ----------
 COS_DISPLAY_NAME_DEFAULT = "Voice Mail User COS AMER"
 SHEET_NAME = "Station Review"
 OUTPUT_DIR = Path(
     "data/output/cisco_call_manager"
 )  # keep outputs together; change if you prefer
-
-
-EMPTY_MARKERS = {"", "nan", "none", "null", "na", "n/a"}
-
-
-def normalize_cell(value: object) -> str:
-    """Normalise cell values, treating configured markers as empty."""
-    if pd.isna(value):
-        return ""
-    text = str(value).strip()
-    return "" if text.lower() in EMPTY_MARKERS else text
-
-
-def clean_str_series(series: pd.Series) -> pd.Series:
-    """Apply :func:`normalize_cell` to each value in ``series``."""
-    if series.empty:
-        return series
-    return series.map(normalize_cell)
 
 
 def drop_effectively_empty_rows(df: pd.DataFrame) -> pd.DataFrame:
@@ -81,18 +70,6 @@ def load_station_review(xlsx_path: Path) -> pd.DataFrame:
     if "Group/Site Name" in df.columns:
         df = df[df["Group/Site Name"] != ""].reset_index(drop=True)
     return df
-
-
-def only_letters(s: str) -> str:
-    """Return letters from ``s``; drop everything else."""
-    return re.sub(r"[^A-Za-z]", "", s or "")
-
-
-def digits_only(s: str) -> str:
-    """Return the digits from ``s`` (blank when none present)."""
-    if s is None or (isinstance(s, float) and pd.isna(s)):
-        return ""
-    return re.sub(r"\D", "", str(s))
 
 
 def wants_voicemail(val: str) -> bool:

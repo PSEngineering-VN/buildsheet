@@ -5,28 +5,18 @@ from pathlib import Path
 import re
 import pandas as pd
 
+from .text import (
+    normalize_cell,
+    clean_str_series,
+    digits_only,
+    only_letters,
+    first_n_letters,
+)
+
 # ---------- Config ----------
 ROUTE_PARTITION_DEFAULT = "DN-PT"  # PARTITION column value
 SHEET_NAME = "Station Review"
 OUTPUT_DIR = Path("data/output/cisco_call_manager")
-
-
-EMPTY_MARKERS = {"", "nan", "none", "null", "na", "n/a"}
-
-
-def normalize_cell(value: object) -> str:
-    """Normalise a cell to a trimmed string while treating markers as empty."""
-    if pd.isna(value):
-        return ""
-    text = str(value).strip()
-    return "" if text.lower() in EMPTY_MARKERS else text
-
-
-def clean_str_series(series: pd.Series) -> pd.Series:
-    """Apply :func:`normalize_cell` to each entry within ``series``."""
-    if series.empty:
-        return series
-    return series.map(normalize_cell)
 
 
 def drop_effectively_empty_rows(df: pd.DataFrame) -> pd.DataFrame:
@@ -78,23 +68,6 @@ def load_station_review(xlsx_path: Path) -> pd.DataFrame:
     if "Group/Site Name" in df.columns:
         df = df[df["Group/Site Name"] != ""].reset_index(drop=True)
     return df
-
-
-def only_letters(s: str) -> str:
-    """Return letters from ``s``."""
-    return re.sub(r"[^A-Za-z]", "", s or "")
-
-
-def first_n_letters(s: str, n: int) -> str:
-    """Return the first ``n`` letters from ``s``."""
-    return only_letters(s)[:n]
-
-
-def digits_only(s: str) -> str:
-    """Return the digits present within ``s``."""
-    if s is None or (isinstance(s, float) and pd.isna(s)):
-        return ""
-    return re.sub(r"\D", "", str(s))
 
 
 def device_name_for_row(phone_model: str, first: str, last: str, mac_input: str) -> str:
