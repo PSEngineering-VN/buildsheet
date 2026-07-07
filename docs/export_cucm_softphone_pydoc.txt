@@ -1,0 +1,73 @@
+CUCM Softphone Export Documentation
+module export_cucm_softphone
+
+NNAAMMEE
+    export_cucm_softphone - Generate softphone-specific CUCM import CSVs from Station Review data.
+
+FFUUNNCCTTIIOONNSS
+    bbuuiilldd__rrooww(record: 'dict') -> 'dict'
+        Create a CUCM softphone row from a Station Review record.
+
+    bbuuiilldd__ssooffttpphhoonnee__mmaacc(first_name: 'str', last_name: 'str') -> 'str'
+        Construct the CUCM softphone MAC value for a user.
+
+    cclleeaann__ssttrr__sseerriieess(series: 'pd.Series') -> 'pd.Series'
+        Apply :func:`normalize_cell` to each value in ``series``.
+
+    ddiiggiittss__oonnllyy(s: 'str') -> 'str'
+        Return the digits present in ``s`` or ``""`` when none exist.
+
+    ddrroopp__eeffffeeccttiivveellyy__eemmppttyy__rroowwss(df: 'pd.DataFrame') -> 'pd.DataFrame'
+        Strip rows that become empty once normalised.
+
+    eexxppoorrtt__ssooffttpphhoonneess(xlsx_path: 'Path')
+        Export one softphone CSV per site from the Station Review sheet.
+
+    eexxtteerrnnaall__mmaasskk__ffrroomm__oouuttbboouunndd__ccaalllleerr__iidd(outbound_caller_id: 'str', did: 'str') -> 'str'
+        Derive the external phone mask following the softphone ruleset.
+
+    ffiirrsstt__nn__lleetttteerrss(s: 'str', n: 'int') -> 'str'
+        Return the first ``n`` letters in ``s``.
+
+    llaasstt__nn__ddiiggiittss(s: 'str', n: 'int') -> 'str'
+        Return the last ``n`` digits from ``s``.
+
+    lliimmiitt__lleenn(s: 'str', n: 'int') -> 'str'
+        Trim ``s`` to ``n`` characters, handling ``None`` gracefully.
+
+    lliinnee__ccssss__ffrroomm__ppeerrmmiissssiioonnss(perm: 'str', default_css: 'str') -> 'str'
+
+    llooaadd__ssttaattiioonn__rreevviieeww(xlsx_path: 'Path') -> 'pd.DataFrame'
+        Load and clean the Station Review worksheet used for softphones.
+
+    mmaaiinn()
+        Allow the module to be executed directly for ad-hoc exports.
+
+    nnoorrmmaalliizzee__cceellll(value: 'object') -> 'str'
+        Return a trimmed string for ``value`` or ``""`` when considered empty.
+
+    nnoorrmmaalliizzee__hheeaaddeerr__cceellll(x: 'str') -> 'str'
+        Collapse whitespace and strip header values to a single line.
+
+    oonnllyy__lleetttteerrss(s: 'str') -> 'str'
+        Return ``s`` with any non-letter characters stripped.
+
+    oonnllyy__lleetttteerrss__ddiiggiittss(s: 'str') -> 'str'
+        Return ``s`` containing only alphanumeric characters.
+
+    ssttrriipp__lleeaaddiinngg__11(digits: 'str') -> 'str'
+
+DDAATTAA
+    CCSSSS__SSUUFFFFIIXX = 'Device-CSS'
+    DDEEVVIICCEE__PPOOOOLL__SSUUFFFFIIXX = '-DP'
+    EEMMPPTTYY__MMAARRKKEERRSS = {'', 'n/a', 'na', 'nan', 'none', 'null'}
+    EEXXTT__LLAASSTT__NN__DDEEFFAAUULLTT = 4
+    LLIINNEE__CCSSSS__DDEEFFAAUULLTT = 'National-CSS'
+    OOUUTTPPUUTT__DDIIRR = PosixPath('data/output/cisco_call_manager')
+    RROOUUTTEE__PPAARRTTIITTIIOONN__DDEEFFAAUULLTT = 'DN-PT'
+    SSHHEEEETT__NNAAMMEE = 'Station Review'
+    XXLLSSXX__DDEEFFAAUULLTT = 'data/input/Verinext - Discovery Workbook.xlsx'
+
+FFIILLEE
+    /Users/joey.rivas@verinext.com/Development/projects/buildsheet/src/export_cucm_softphone.py
+

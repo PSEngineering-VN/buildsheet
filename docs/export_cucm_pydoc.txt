@@ -1,0 +1,51 @@
+Unified CUCM Export Documentation
+module export_cucm
+
+NNAAMMEE
+    export_cucm - Unified CUCM export orchestrator.
+
+DDEESSCCRRIIPPTTIIOONN
+    This module re-exports the individual CUCM exporter functions and provides a
+    ``run_cucm`` helper that mirrors :mod:`export_zoom.run_zoom`.  Existing scripts
+    (`export_cucm_devices.py`, etc.) remain available for direct invocation, but new
+    code can import from this module for a consolidated interface.
+
+FFUUNNCCTTIIOONNSS
+    eexxppoorrtt__ddeevviicceess(xlsx_path: 'Path')
+        Generate device import CSVs grouped by site and phone model.
+
+    eexxppoorrtt__lliinnee__aappppeeaarr(xlsx_path: 'Path')
+        Export per-site line appearance CSVs.
+
+    eexxppoorrtt__nnoonn__ssooffttpphhoonneess(xlsx_path: 'Path')
+        Export device CSVs for all non-softphone endpoints.
+
+    eexxppoorrtt__ssooffttpphhoonneess(xlsx_path: 'Path')
+        Export one softphone CSV per site from the Station Review sheet.
+
+    eexxppoorrtt__uunniittyy__vvooiicceemmaaiill(
+        xlsx_path: 'Path',
+        cos_display_name: 'str' = 'Voice Mail User COS AMER'
+    )
+        Export Unity voicemail CSVs grouped by site with optional COS override.
+
+    eexxppoorrtt__uusseerrss(xlsx_path: 'Path')
+        Export CUCM user import CSVs grouped by site.
+
+    rruunn__ccuuccmm(
+        xlsx_path: 'Path',
+        subsets: 'Iterable[str] | None' = None,
+        *,
+        unity_cos: 'str | None' = None
+    ) -> 'None'
+        Execute the requested CUCM export subsets.
+
+DDAATTAA
+    CCUUCCMM__DDEEFFAAUULLTT__XXLLSSXX = PosixPath('data/input/Verinext - Discovery Workboo...
+    CCUUCCMM__SSUUBBSSEETTSS = {'all': 'Run all CUCM exports (devices, softphones, non...
+    OOUUTTPPUUTT__RROOOOTT = PosixPath('data/output/cisco_call_manager')
+    ____aallll____ = ['CUCM_DEFAULT_XLSX', 'OUTPUT_ROOT', 'CUCM_SUBSETS', 'run_cu...
+
+FFIILLEE
+    /Users/joey.rivas@verinext.com/Development/projects/buildsheet/src/export_cucm.py
+

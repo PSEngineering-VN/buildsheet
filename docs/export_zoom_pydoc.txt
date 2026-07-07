@@ -1,0 +1,41 @@
+Zoom Export Module Documentation
+module export_zoom
+
+NNAAMMEE
+    export_zoom - Utilities for exporting Zoom-specific CSVs from the Verinext buildsheet.
+
+DDEESSCCRRIIPPTTIIOONN
+    This module centralises all Zoom-related exports, including:
+
+    * Site-scoped users lists
+    * Device inventories derived from the Phones worksheet
+    * Consolidated user phone import data
+    * Common-area phone import data with user-phone MAC deduplication
+
+    All exports share helper utilities for reading semi-structured worksheets,
+    normalising cell values, resolving sheet names, and building safe tokens for
+    file naming.  Update the configuration section at the top of the file if the
+    buildsheet layout changes or additional Zoom exports are required.
+
+FFUUNNCCTTIIOONNSS
+    rruunn__zzoooomm(xlsx_path: 'Path', subsets: 'list[str] | None')
+        Entry point for all Zoom exports driven by ``run_vendor_exports``.
+
+DDAATTAA
+    CCOOLLSS__CCOOMMMMOONN = {'site_abbrev': 'Site Abbreviation', 'site_name': 'Site'...
+    CCOOLLSS__DDEEVVIICCEESS = {'description': 'Description', 'mac': 'Phone MAC Addres...
+    CCOOLLSS__UUSSEERRSS = {'email': 'Email Address', 'site_abbrev': 'Site Abbreviat...
+    CCOOMMMMOONN__AARREEAA__CCOOLLUUMMNNSS = ['Display Name', 'Package', 'Site Name', 'Site C...
+    DDEEFFAAUULLTT__LLAANNGGUUAAGGEE = 'en-US'
+    DDEEFFAAUULLTT__PPAACCKKAAGGEE = 'US/CA Unlimited'
+    DDEEFFAAUULLTT__SSEELLEECCTT__OOUUTTBBOOUUNNDD__CCAALLLLEERR__IIDD = 'off'
+    DDEEFFAAUULLTT__XXLLSSXX = 'data/input/Verinext - Zoom Buildsheet.xlsx'
+    EEMMPPTTYY__MMAARRKKEERRSS = {'', 'n/a', 'na', 'nan', 'none', 'null'}
+    OOUUTT__DDIIRR = PosixPath('data/output/zoom')
+    UUSSEERR__PPHHOONNEE__CCOOLLUUMMNNSS = ['Email', 'First Name', 'Last Name', 'Package', '...
+    ZZOOOOMM__DDEEVVIICCEESS__SSHHEEEETT = 'Phones'
+    ZZOOOOMM__UUSSEERRSS__SSHHEEEETT = 'User'
+
+FFIILLEE
+    /Users/joey.rivas@verinext.com/Development/projects/buildsheet/src/export_zoom.py
+

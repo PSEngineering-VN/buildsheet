@@ -1,0 +1,66 @@
+CUCM Non-Softphone Export Documentation
+module export_cucm_nonsoftphone
+
+NNAAMMEE
+    export_cucm_nonsoftphone - Export CUCM device CSVs for non-softphone endpoints.
+
+FFUUNNCCTTIIOONNSS
+    bbuuiilldd__rrooww(record: 'dict') -> 'dict'
+        Return a non-softphone device row for the CUCM import template.
+
+    cclleeaann__ssttrr__sseerriieess(series: 'pd.Series') -> 'pd.Series'
+        Apply :func:`normalize_cell` to a pandas ``Series``.
+
+    ddiiggiittss__oonnllyy(s: 'str') -> 'str'
+        Return only the digits contained in ``s``.
+
+    ddrroopp__eeffffeeccttiivveellyy__eemmppttyy__rroowwss(df: 'pd.DataFrame') -> 'pd.DataFrame'
+        Drop rows that become empty after normalisation.
+
+    eexxppoorrtt__nnoonn__ssooffttpphhoonneess(xlsx_path: 'Path')
+        Export device CSVs for all non-softphone endpoints.
+
+    eexxtteerrnnaall__mmaasskk__ffrroomm__oouuttbboouunndd__ccaalllleerr__iidd(outbound_caller_id: 'str', did: 'str') -> 'str'
+        Construct the CUCM external mask according to project rules.
+
+    llaasstt__nn__ddiiggiittss(s: 'str', n: 'int') -> 'str'
+        Return the last ``n`` digits from ``s``.
+
+    lliimmiitt__lleenn(s: 'str', n: 'int') -> 'str'
+        Trim ``s`` to ``n`` characters, handling ``None`` input.
+
+    lliinnee__ccssss__ffrroomm__ppeerrmmiissssiioonnss(perm: 'str', default_css: 'str') -> 'str'
+        Map the Dialing Permissions field to a CUCM CSS value.
+
+    llooaadd__ssttaattiioonn__rreevviieeww(xlsx_path: 'Path') -> 'pd.DataFrame'
+        Load and clean the Station Review worksheet for non-softphone exports.
+
+    mmaaiinn()
+        Allow running the module directly for quick exports.
+
+    nnoorrmmaalliizzee__cceellll(value: 'object') -> 'str'
+        Normalise a cell to a trimmed string, treating markers as empty.
+
+    nnoorrmmaalliizzee__hheeaaddeerr__cceellll(x: 'str') -> 'str'
+        Collapse whitespace within header cells.
+
+    oonnllyy__lleetttteerrss(s: 'str') -> 'str'
+        Strip non-letter characters from ``s``.
+
+    ssttrriipp__lleeaaddiinngg__11(digits: 'str') -> 'str'
+        Strip a leading ``1`` from 11+ digit phone numbers.
+
+DDAATTAA
+    CCSSSS__SSUUFFFFIIXX = 'Device-CSS'
+    DDEEVVIICCEE__PPOOOOLL__SSUUFFFFIIXX = '-DP'
+    EEMMPPTTYY__MMAARRKKEERRSS = {'', 'n/a', 'na', 'nan', 'none', 'null'}
+    EEXXTT__LLAASSTT__NN__DDEEFFAAUULLTT = 4
+    LLIINNEE__CCSSSS__DDEEFFAAUULLTT = 'National-CSS'
+    OOUUTTPPUUTT__DDIIRR = PosixPath('data/output/cisco_call_manager')
+    RROOUUTTEE__PPAARRTTIITTIIOONN__DDEEFFAAUULLTT = 'DN-PT'
+    SSHHEEEETT__NNAAMMEE = 'Station Review'
+    XXLLSSXX__DDEEFFAAUULLTT = 'data/input/Verinext - Discovery Workbook.xlsx'
+
+FFIILLEE
+    /Users/joey.rivas@verinext.com/Development/projects/buildsheet/src/export_cucm_nonsoftphone.py
+
