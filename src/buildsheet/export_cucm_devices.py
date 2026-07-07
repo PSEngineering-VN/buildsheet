@@ -1,19 +1,24 @@
-"""Export CUCM device CSVs for non-softphone endpoints."""
+"""Generate Cisco CUCM device import CSVs from the Station Review sheet.
+
+The module is responsible for reading the buildsheet, normalising the data, and
+emitting per-site device CSV files that match the Cisco bulk import templates.
+Helper utilities shared across other CUCM exporters (string cleaning, MAC
+normalisation, etc.) live here as well.
+"""
 
 from __future__ import annotations
 from pathlib import Path
 import re
-import sys
 import pandas as pd
 
-# -------- Config (customer-tunable) --------
-ROUTE_PARTITION_DEFAULT = "DN-PT"
-LINE_CSS_DEFAULT = "National-CSS"
-DEVICE_POOL_SUFFIX = "-DP"
-CSS_SUFFIX = "Device-CSS"
-EXT_LAST_N_DEFAULT = 4  # description uses last N digits of extension
-
-XLSX_DEFAULT = "data/input/Verinext - Discovery Workbook.xlsx"
+# ---------- Customer-tunable defaults ----------
+ROUTE_PARTITION_DEFAULT = "DN-PT"  # Route Partition 1 fallback
+LINE_CSS_DEFAULT = (
+    "National-CSS"  # Line CSS 1 fallback (when Dialing Permissions empty)
+)
+DEVICE_POOL_SUFFIX = "-DP"  # Site Abbrev. + suffix for Device Pool
+CSS_SUFFIX = "Device-CSS"  # Site Abbrev. + suffix for Device CSS
+EXT_LAST_N_DEFAULT = 4  # how many digits of the extension to show in DESCRIPTION
 SHEET_NAME = "Station Review"
 OUTPUT_DIR = Path("data/output/cisco_call_manager")
 
@@ -22,7 +27,7 @@ EMPTY_MARKERS = {"", "nan", "none", "null", "na", "n/a"}
 
 
 def normalize_cell(value: object) -> str:
-    """Normalise a cell to a trimmed string, treating markers as empty."""
+    """Return a trimmed string for ``value`` or ``""`` for configured empties."""
     if pd.isna(value):
         return ""
     text = str(value).strip()
@@ -30,14 +35,14 @@ def normalize_cell(value: object) -> str:
 
 
 def clean_str_series(series: pd.Series) -> pd.Series:
-    """Apply :func:`normalize_cell` to a pandas ``Series``."""
+    """Apply :func:`normalize_cell` across a pandas ``Series``."""
     if series.empty:
         return series
     return series.map(normalize_cell)
 
 
 def drop_effectively_empty_rows(df: pd.DataFrame) -> pd.DataFrame:
-    """Drop rows that become empty after normalisation."""
+    """Remove rows that are empty once normalised (treating markers as blanks)."""
     if df.empty:
         return df
     normalized = df.applymap(normalize_cell)
@@ -45,9 +50,9 @@ def drop_effectively_empty_rows(df: pd.DataFrame) -> pd.DataFrame:
     return df.loc[~empty_mask].reset_index(drop=True)
 
 
-# -------- Helpers --------
+# ---------- Helpers ----------
 def normalize_header_cell(x: str) -> str:
-    """Collapse whitespace within header cells."""
+    """Collapse whitespace and strip header cell text down to a single line."""
     if pd.isna(x):
         return ""
     s = str(x).replace("\n", " ").replace("\r", " ").strip()
@@ -55,9 +60,9 @@ def normalize_header_cell(x: str) -> str:
 
 
 def load_station_review(xlsx_path: Path) -> pd.DataFrame:
-    """Load and clean the Station Review worksheet for non-softphone exports."""
+    """Load and clean the Station Review worksheet from ``xlsx_path``."""
     raw = pd.read_excel(xlsx_path, sheet_name=SHEET_NAME, header=None)
-    # pick header row as the one with most non-nulls in first 10 rows
+    # choose header row as the one with most non-nulls in first 10 rows
     header_row_idx, best = None, -1
     for i in range(min(10, len(raw))):
         c = raw.iloc[i].notna().sum()
@@ -69,7 +74,8 @@ def load_station_review(xlsx_path: Path) -> pd.DataFrame:
     keep_cols = [c for c in df.columns if c and not c.startswith("Unnamed")]
     df = df.loc[:, keep_cols].dropna(how="all").reset_index(drop=True)
     df = drop_effectively_empty_rows(df)
-    # normalize strings we rely on
+
+    # normalize NaNs to empty strings for columns we reference
     for col in [
         "First Name",
         "Last Name",
@@ -94,15 +100,20 @@ def load_station_review(xlsx_path: Path) -> pd.DataFrame:
 
 
 def only_letters(s: str) -> str:
-    """Strip non-letter characters from ``s``."""
+    """Return ``s`` with all non-letter characters removed."""
     return re.sub(r"[^A-Za-z]", "", s or "")
 
 
 def digits_only(s: str) -> str:
-    """Return only the digits contained in ``s``."""
+    """Return just the digits from ``s`` (or ``""`` when no digits present)."""
     if s is None or (isinstance(s, float) and pd.isna(s)):
         return ""
     return re.sub(r"\D", "", str(s))
+
+
+def first_n_letters(s: str, n: int) -> str:
+    """Return the first ``n`` alphabetic characters from ``s``."""
+    return only_letters(s)[:n]
 
 
 def last_n_digits(s: str, n: int) -> str:
@@ -112,7 +123,7 @@ def last_n_digits(s: str, n: int) -> str:
 
 
 def limit_len(s: str, n: int) -> str:
-    """Trim ``s`` to ``n`` characters, handling ``None`` input."""
+    """Truncate ``s`` to ``n`` characters, guarding against ``None``."""
     s = s or ""
     return s[:n]
 
@@ -120,17 +131,20 @@ def limit_len(s: str, n: int) -> str:
 def external_mask_from_outbound_caller_id(
     outbound_caller_id: str, did: str, directory_number: str, mask_val: str
 ) -> str:
-    """Construct the CUCM external mask according to project rules."""
+    """Resolve the external mask, preferring explicit column values."""
+    # Use provided External Mask/External Phone Number Mask if present
     explicit_mask = (mask_val or "").replace(" ", "")
     if explicit_mask:
         return explicit_mask
 
+    # Fallback to directory number digits (strip leading 1), masking last 4
     dn_digits = digits_only(directory_number)
     if dn_digits.startswith("1") and len(dn_digits) > 1:
         dn_digits = dn_digits[1:]
     if dn_digits:
         return dn_digits[:-4] + "XXXX" if len(dn_digits) >= 4 else dn_digits
 
+    # Last resort: old behaviour based on Outbound Caller ID / DID
     oc = digits_only(outbound_caller_id)
     dd = digits_only(did)
 
@@ -147,7 +161,7 @@ def external_mask_from_outbound_caller_id(
 
 
 def line_css_from_permissions(perm: str, default_css: str) -> str:
-    """Map the Dialing Permissions field to a CUCM CSS value."""
+    """Translate the Dialing Permissions value into a CUCM CSS name."""
     val = (perm or "").strip().lower()
     mapping = {
         "internal": "Internal-CSS",
@@ -157,12 +171,29 @@ def line_css_from_permissions(perm: str, default_css: str) -> str:
     return mapping.get(val, default_css) if val else default_css
 
 
+def build_mac(phone_model: str, first: str, last: str, mac_input: str) -> str:
+    """Return a CUCM-compliant MAC address, handling softphones specially."""
+    """
+    Softphone: "CSF" + first 3 letters of first name + last name, max 15 chars (letters only for name parts).
+    Others: use provided MAC (hex), stripped of delimiters, uppercased; capped to 15 per your rule.
+    """
+    model = (phone_model or "").strip().lower()
+    if model == "softphone":
+        mac = ("CSF" + first_n_letters(first, 3) + only_letters(last)).upper()
+        return mac[:15]
+    # Non-Softphone: normalize to hex, strip any delimiters
+    mac_hex = re.sub(r"[^A-Fa-f0-9]", "", mac_input or "").upper()
+    return mac_hex[:15]
+
+
 def build_row(record: dict) -> dict:
-    """Return a non-softphone device row for the CUCM import template."""
+    """Construct a CUCM device import row from a Station Review record."""
     first = str(record.get("First Name", "")).strip()
     last = str(record.get("Last Name", "")).strip()
     site_name = str(record.get("Group/Site Name", "")).strip()
     site_abbrev = str(record.get("Site Abbrev.", "")).strip()
+    phone_model = str(record.get("Phone Model", "")).strip()
+    mac_input = str(record.get("Phone MAC Address", "")).strip()
     dn = str(record.get("Directory Number / Extension", "")).strip()
     did = str(record.get("DID", "")).strip()
     outbound_id = str(record.get("Outbound Caller ID", "")).strip()
@@ -172,18 +203,15 @@ def build_row(record: dict) -> dict:
     )
     ad_user = str(record.get("AD Username", "")).strip()
     dial_perm = str(record.get("Dialing Permissions", "")).strip()
-    mac_input = str(record.get("Phone MAC Address", "")).strip()
 
-    # Non-Softphone: use provided MAC, normalize to uppercase, strip non-hex/delims
-    mac_addr = re.sub(r"[^A-Fa-f0-9]", "", mac_input).upper()
-    # If user provided colons/dashes, we removed them. CUCM accepts hex w/o delimiters.
-    mac_addr = mac_addr[:15]  # CUCM limit per your rule (though 12 is typical)
+    mac_addr = build_mac(phone_model, first, last, mac_input)
 
     display_name = limit_len(f"{first} {last}".strip(), 30)
     ext_last_n = last_n_digits(dn, EXT_LAST_N_DEFAULT)
     description = limit_len(
         f"{first} {last} - {site_name} - ext {ext_last_n}".strip(), 50
     )
+
     device_pool = (site_abbrev + DEVICE_POOL_SUFFIX) if site_abbrev else ""
     css_device = (site_abbrev + CSS_SUFFIX) if site_abbrev else ""
 
@@ -222,7 +250,7 @@ def build_row(record: dict) -> dict:
 
 
 def voicemail_partitions(group: pd.DataFrame) -> list[tuple[str, pd.DataFrame]]:
-    """Split rows by voicemail flag, returning suffix tokens for filenames."""
+    """Split a group into voicemail-enabled vs. disabled subsets."""
     if "Voicemail (Y/N)" not in group.columns:
         return [("", group)]
 
@@ -239,24 +267,23 @@ def voicemail_partitions(group: pd.DataFrame) -> list[tuple[str, pd.DataFrame]]:
     return parts or [("", group)]
 
 
-def export_non_softphones(xlsx_path: Path):
-    """Export device CSVs for all non-softphone endpoints."""
+def export_devices(xlsx_path: Path):
+    """Generate device import CSVs grouped by site and phone model."""
     df = load_station_review(xlsx_path)
     if df.empty:
         print("No rows found in Station Review. Nothing to export.")
         return
 
-    # rows where Phone Model is not 'Softphone' and not empty
+    # We export ALL rows that have a Phone Model value (Softphone and others)
     mask = df["Phone Model"].str.len() > 0
     df2 = df[mask].copy()
-    df2 = df2[df2["Phone Model"].str.lower() != "softphone"]
     if df2.empty:
-        print("No non-Softphone rows found.")
+        print("No rows with Phone Model found.")
         return
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-    # Create one CSV per (Site Name, Phone Model)
+    # One CSV per (Site Name, Phone Model)
     grouping = df2.groupby([df2["Group/Site Name"], df2["Phone Model"]])
 
     for (site_name, phone_model), group in grouping:
@@ -266,7 +293,7 @@ def export_non_softphones(xlsx_path: Path):
             ]
             out_df = pd.DataFrame(out_rows)
 
-            # File name uses Site Abbrev. (no spaces) with hyphen, e.g. <SiteAbbrev>-<Model>DeviceImport.csv
+            # File name now uses Site Abbrev. (no spaces) with hyphen separator, e.g. <SiteAbbrev>-<Model>DeviceImport.csv
             site_abbrev = ""
             if "Site Abbrev." in vm_group.columns:
                 abbrevs = clean_str_series(vm_group["Site Abbrev."])
@@ -288,6 +315,7 @@ def export_non_softphones(xlsx_path: Path):
             out_name = f"{site_token}-{safe_model}{suffix}DeviceImport.csv"
             out_path = OUTPUT_DIR / out_name
 
+            # Column order to match your CUCM Device Import template
             cols = [
                 "MAC ADDRESS",
                 "DESCRIPTION",
@@ -307,20 +335,3 @@ def export_non_softphones(xlsx_path: Path):
             out_df = out_df.reindex(columns=cols)
             out_df.to_csv(out_path, index=False)
             print(f"Wrote {len(out_df)} rows -> {out_path}")
-
-
-def main():
-    """Allow running the module directly for quick exports."""
-    xlsx_path = (
-        Path(sys.argv[1]).expanduser().resolve()
-        if len(sys.argv) > 1
-        else Path(XLSX_DEFAULT)
-    )
-    if not xlsx_path.exists():
-        print(f"Error: file not found: {xlsx_path}")
-        sys.exit(2)
-    export_non_softphones(xlsx_path)
-
-
-if __name__ == "__main__":
-    main()

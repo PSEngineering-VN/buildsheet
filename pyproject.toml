@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "buildsheet"
+version = "0.1.0"
+description = "Generate vendor-specific import CSVs (Cisco CUCM, Zoom) from discovery workbooks."
+requires-python = ">=3.11"
+dependencies = [
+    "pandas>=2.3",
+    "openpyxl>=3.1",
+]
+
+[project.scripts]
+buildsheet = "buildsheet.cli:main"
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]

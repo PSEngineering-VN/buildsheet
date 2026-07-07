@@ -2,7 +2,7 @@
 
 The command-line entry point allows running Cisco CUCM exports, Zoom exports,
 or both, with vendor-specific subsets and sensible default spreadsheet paths.
-Use ``python src/run_vendor_exports.py --help`` for end-user documentation.
+Use ``python -m buildsheet --help`` for end-user documentation.
 """
 
 from __future__ import annotations
@@ -11,14 +11,14 @@ import argparse
 import sys
 
 # CUCM exporters
-from export_cucm import (
+from .export_cucm import (
     CUCM_DEFAULT_XLSX,
     CUCM_SUBSETS,
     run_cucm as cucm_run,
 )
 
 # Zoom runner (handles its own subsets)
-from export_zoom import run_zoom as zoom_run, DEFAULT_XLSX as ZOOM_DEFAULT_XLSX
+from .export_zoom import run_zoom as zoom_run, DEFAULT_XLSX as ZOOM_DEFAULT_XLSX
 
 SUBSETS = {
     **CUCM_SUBSETS,
@@ -34,16 +34,16 @@ SUBSETS = {
 def main():
     """Parse CLI arguments and dispatch to the requested vendor exports."""
     parser = argparse.ArgumentParser(
-        prog="run_vendor_exports.py",
+        prog="python -m buildsheet",
         description=(
             "Generate vendor-specific CSV outputs from your buildsheet.\n\n"
             "Examples:\n"
-            "  python src/run_vendor_exports.py -v cucm                      # run all CUCM exports\n"
-            "  python src/run_vendor_exports.py -v cucm -s devices users     # only Devices + Users\n"
-            "  python src/run_vendor_exports.py -v cucm --xlsx path/to.xlsx  # use a different workbook\n"
-            '  python src/run_vendor_exports.py -v cucm --cos "Voice Mail User COS EMEA"\n'
-            "  python src/run_vendor_exports.py -v zoom -s zoom_devices      # run Zoom devices only\n"
-            "  python src/run_vendor_exports.py -v zoom -s zoom_all          # run all Zoom exports\n"
+            "  python -m buildsheet -v cucm                      # run all CUCM exports\n"
+            "  python -m buildsheet -v cucm -s devices users     # only Devices + Users\n"
+            "  python -m buildsheet -v cucm --xlsx path/to.xlsx  # use a different workbook\n"
+            '  python -m buildsheet -v cucm --cos "Voice Mail User COS EMEA"\n'
+            "  python -m buildsheet -v zoom -s zoom_devices      # run Zoom devices only\n"
+            "  python -m buildsheet -v zoom -s zoom_all          # run all Zoom exports\n"
         ),
         formatter_class=argparse.RawTextHelpFormatter,
     )

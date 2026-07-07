@@ -1,0 +1,2 @@
+[console_scripts]
+buildsheet = buildsheet.cli:main

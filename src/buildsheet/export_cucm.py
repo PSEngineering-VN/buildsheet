@@ -11,12 +11,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable, Iterable
 
-from export_cucm_devices import export_devices
-from export_cucm_softphone import export_softphones
-from export_cucm_nonsoftphone import export_non_softphones
-from export_cucm_users import export_users
-from export_cucm_line_appear import export_line_appear
-from export_unity_voicemail import export_unity_voicemail
+from .export_cucm_devices import export_devices
+from .export_cucm_softphone import export_softphones
+from .export_cucm_nonsoftphone import export_non_softphones
+from .export_cucm_users import export_users
+from .export_cucm_line_appear import export_line_appear
+from .export_unity_voicemail import export_unity_voicemail
 
 CUCM_DEFAULT_XLSX = Path("data/input/Verinext - Discovery Workbook.xlsx")
 OUTPUT_ROOT = Path("data/output/cisco_call_manager")

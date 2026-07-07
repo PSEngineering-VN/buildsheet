@@ -3,12 +3,10 @@
 from __future__ import annotations
 from pathlib import Path
 import re
-import sys
 import pandas as pd
 
 # ---------- Config ----------
 COS_DISPLAY_NAME_DEFAULT = "Voice Mail User COS AMER"
-XLSX_DEFAULT = "data/input/Verinext - Discovery Workbook.xlsx"
 SHEET_NAME = "Station Review"
 OUTPUT_DIR = Path(
     "data/output/cisco_call_manager"
@@ -218,21 +216,3 @@ def export_unity_voicemail(
         ldap_path = OUTPUT_DIR / f"{site_token}-UnityVoicemailLDAP.csv"
         ldap_df.to_csv(ldap_path, index=False)
         print(f"Wrote {len(ldap_df)} rows -> {ldap_path}")
-
-
-def main():
-    """Enable running the Unity exporter via ``python src/export_unity_voicemail.py``."""
-    xlsx_path = (
-        Path(sys.argv[1]).expanduser().resolve()
-        if len(sys.argv) > 1
-        else Path(XLSX_DEFAULT)
-    )
-    cos = sys.argv[2] if len(sys.argv) > 2 else COS_DISPLAY_NAME_DEFAULT
-    if not xlsx_path.exists():
-        print(f"Error: file not found: {xlsx_path}")
-        sys.exit(2)
-    export_unity_voicemail(xlsx_path, cos)
-
-
-if __name__ == "__main__":
-    main()

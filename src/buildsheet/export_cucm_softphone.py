@@ -3,7 +3,6 @@
 from __future__ import annotations
 from pathlib import Path
 import re
-import sys
 import pandas as pd
 
 # ---- Configurable defaults (easy to change per customer) ----
@@ -13,7 +12,6 @@ DEVICE_POOL_SUFFIX = "-DP"  # Site Abbrev. + suffix
 CSS_SUFFIX = "Device-CSS"  # Site Abbrev. + suffix
 EXT_LAST_N_DEFAULT = 4  # how many digits of the extension to show in DESCRIPTION
 
-XLSX_DEFAULT = "data/input/Verinext - Discovery Workbook.xlsx"
 SHEET_NAME = "Station Review"
 OUTPUT_DIR = Path("data/output/cisco_call_manager")
 
@@ -321,20 +319,3 @@ def export_softphones(xlsx_path: Path):
             out_df = out_df.reindex(columns=cols)
             out_df.to_csv(out_path, index=False)
             print(f"Wrote {len(out_df)} rows -> {out_path}")
-
-
-def main():
-    """Allow the module to be executed directly for ad-hoc exports."""
-    xlsx_path = (
-        Path(sys.argv[1]).expanduser().resolve()
-        if len(sys.argv) > 1
-        else Path(XLSX_DEFAULT)
-    )
-    if not xlsx_path.exists():
-        print(f"Error: file not found: {xlsx_path}")
-        sys.exit(2)
-    export_softphones(xlsx_path)
-
-
-if __name__ == "__main__":
-    main()
