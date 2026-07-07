@@ -1,8 +1,8 @@
-Zoom Export Module Documentation
-module export_zoom
+Zoom Export Documentation
+module buildsheet.export_zoom
 
 NNAAMMEE
-    export_zoom - Utilities for exporting Zoom-specific CSVs from the Verinext buildsheet.
+    buildsheet.export_zoom - Utilities for exporting Zoom-specific CSVs from the Verinext buildsheet.
 
 DDEESSCCRRIIPPTTIIOONN
     This module centralises all Zoom-related exports, including:
@@ -30,12 +30,13 @@ DDAATTAA
     DDEEFFAAUULLTT__PPAACCKKAAGGEE = 'US/CA Unlimited'
     DDEEFFAAUULLTT__SSEELLEECCTT__OOUUTTBBOOUUNNDD__CCAALLLLEERR__IIDD = 'off'
     DDEEFFAAUULLTT__XXLLSSXX = 'data/input/Verinext - Zoom Buildsheet.xlsx'
-    EEMMPPTTYY__MMAARRKKEERRSS = {'', 'n/a', 'na', 'nan', 'none', 'null'}
     OOUUTT__DDIIRR = PosixPath('data/output/zoom')
+    UUPPDDAATTEE__CCAA__CCOOLLUUMMNNSS = ['Display Name', 'Package', 'Site Name', 'Site Cod...
+    UUPPDDAATTEE__UUSSEERR__CCOOLLUUMMNNSS = ['Email', 'First Name', 'Last Name', 'Package', ...
     UUSSEERR__PPHHOONNEE__CCOOLLUUMMNNSS = ['Email', 'First Name', 'Last Name', 'Package', '...
     ZZOOOOMM__DDEEVVIICCEESS__SSHHEEEETT = 'Phones'
     ZZOOOOMM__UUSSEERRSS__SSHHEEEETT = 'User'
 
 FFIILLEE
-    /Users/joey.rivas@verinext.com/Development/projects/buildsheet/src/export_zoom.py
+    buildsheet/export_zoom.py
 

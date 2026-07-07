@@ -1,58 +1,30 @@
-CUCM User Export Documentation
-module export_cucm_users
+CUCM Users Export Documentation
+module buildsheet.export_cucm_users
 
 NNAAMMEE
-    export_cucm_users - Generate Cisco CUCM user import CSVs from the Station Review worksheet.
+    buildsheet.export_cucm_users - Generate Cisco CUCM user import CSVs from the Station Review worksheet.
 
 FFUUNNCCTTIIOONNSS
     bbuuiilldd__uusseerr__rrooww(rec: 'dict') -> 'dict'
         Construct a CUCM user import row from a Station Review record.
 
-    cclleeaann__ssttrr__sseerriieess(series: 'pd.Series') -> 'pd.Series'
-        Apply :func:`normalize_cell` to a pandas ``Series``.
-
-    ddeevviiccee__nnaammee__ffoorr__rrooww(
-        phone_model: 'str',
-        first: 'str',
-        last: 'str',
-        mac_input: 'str'
-    ) -> 'str'
-        Derive the CUCM device name that will be linked to the user.
-
-    ddrroopp__eeffffeeccttiivveellyy__eemmppttyy__rroowwss(df: 'pd.DataFrame') -> 'pd.DataFrame'
-        Drop rows that become empty after normalisation.
-
     eexxppoorrtt__uusseerrss(xlsx_path: 'Path')
         Export CUCM user import CSVs grouped by site.
-
-    ffiirrsstt__nn__lleetttteerrss(s: 'str', n: 'int') -> 'str'
-        Return the first ``n`` letters from ``s``.
 
     llooaadd__ssttaattiioonn__rreevviieeww(xlsx_path: 'Path') -> 'pd.DataFrame'
         Load and clean the Station Review worksheet for CUCM user exports.
 
-    mmaaiinn()
-        Allow running the module standalone from the command line.
-
-    nnoorrmmaalliizzee__cceellll(value: 'object') -> 'str'
-        Normalise a cell to a trimmed string, treating markers as empty.
-
-    nnoorrmmaalliizzee__hheeaaddeerr__cceellll(x: 'str') -> 'str'
-        Collapse whitespace and strip header text.
-
-    oonnllyy__lleetttteerrss(s: 'str') -> 'str'
-        Return ``s`` stripped to alphabetic characters.
+    ppllaann__uusseerrss(df: 'pd.DataFrame') -> 'list[ImportFile]'
+        Build one user-import ImportFile per site from a loaded Station Review frame.
 
     pprriimmaarryy__eexxtteennssiioonn(did: 'str', route_partition: 'str') -> 'str'
         Render the user's primary extension string for CUCM import.
 
 DDAATTAA
-    EEMMPPTTYY__MMAARRKKEERRSS = {'', 'n/a', 'na', 'nan', 'none', 'null'}
     OOUUTTPPUUTT__DDIIRR = PosixPath('data/output/cisco_call_manager')
     RROOUUTTEE__PPAARRTTIITTIIOONN__DDEEFFAAUULLTT = 'DN-PT'
-    SSHHEEEETT__NNAAMMEE = 'Station Review'
-    XXLLSSXX__DDEEFFAAUULLTT = 'data/input/Verinext - Discovery Workbook.xlsx'
+    UUSSEERR__CCOOLLUUMMNNSS = ['USER ID', 'CONTROLLED DEVICE 1', 'PRIMARY EXTENSION',...
 
 FFIILLEE
-    /Users/joey.rivas@verinext.com/Development/projects/buildsheet/src/export_cucm_users.py
+    buildsheet/export_cucm_users.py
 

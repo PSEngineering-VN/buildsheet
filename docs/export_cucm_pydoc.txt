@@ -1,8 +1,8 @@
 Unified CUCM Export Documentation
-module export_cucm
+module buildsheet.export_cucm
 
 NNAAMMEE
-    export_cucm - Unified CUCM export orchestrator.
+    buildsheet.export_cucm - Unified CUCM export orchestrator.
 
 DDEESSCCRRIIPPTTIIOONN
     This module re-exports the individual CUCM exporter functions and provides a
@@ -47,5 +47,5 @@ DDAATTAA
     ____aallll____ = ['CUCM_DEFAULT_XLSX', 'OUTPUT_ROOT', 'CUCM_SUBSETS', 'run_cu...
 
 FFIILLEE
-    /Users/joey.rivas@verinext.com/Development/projects/buildsheet/src/export_cucm.py
+    buildsheet/export_cucm.py
 

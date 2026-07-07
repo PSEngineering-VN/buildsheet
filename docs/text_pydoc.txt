@@ -1,0 +1,39 @@
+Text Normalisation Primitives Documentation
+module buildsheet.text
+
+NNAAMMEE
+    buildsheet.text - Cell- and string-normalisation primitives shared across all exporters.
+
+DDEESSCCRRIIPPTTIIOONN
+    These are the small, pure building blocks used to turn messy spreadsheet cells
+    into the clean strings the vendor import templates expect. They intentionally
+    have no knowledge of any particular vendor, sheet, or column.
+
+FFUUNNCCTTIIOONNSS
+    cclleeaann__ssttrr__sseerriieess(series: 'pd.Series') -> 'pd.Series'
+        Apply :func:`normalize_cell` across a pandas ``Series``.
+
+    ddiiggiittss__oonnllyy(s: 'object') -> 'str'
+        Return just the digits from ``s`` (or ``""`` when no digits present).
+
+    ffiirrsstt__nn__lleetttteerrss(s: 'str', n: 'int') -> 'str'
+        Return the first ``n`` alphabetic characters from ``s``.
+
+    llaasstt__nn__ddiiggiittss(s: 'object', n: 'int' = 4) -> 'str'
+        Return the last ``n`` digits from ``s``.
+
+    lliimmiitt__lleenn(s: 'str', n: 'int') -> 'str'
+        Truncate ``s`` to ``n`` characters, guarding against ``None``.
+
+    nnoorrmmaalliizzee__cceellll(value: 'object') -> 'str'
+        Return a trimmed string for ``value`` or ``""`` for configured empties.
+
+    oonnllyy__lleetttteerrss(s: 'str') -> 'str'
+        Return ``s`` with all non-letter characters removed.
+
+DDAATTAA
+    EEMMPPTTYY__MMAARRKKEERRSS = {'', 'n/a', 'na', 'nan', 'none', 'null'}
+
+FFIILLEE
+    buildsheet/text.py
+

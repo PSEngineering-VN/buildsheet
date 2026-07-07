@@ -1,0 +1,79 @@
+Per-Site CSV Writer Documentation
+module buildsheet.csvwriter
+
+NNAAMMEE
+    buildsheet.csvwriter - Per-site output: filename tokens and CSV emission.
+
+DDEESSCCRRIIPPTTIIOONN
+    Every exporter writes one CSV per site named ``<SiteToken>-<Suffix>.csv`` in a
+    fixed column order. This module owns that convention — the filesystem-safe site
+    token (preferring the site abbreviation, falling back to the site name) and the
+    reindex-then-write step — so the contract with the downstream import tools lives
+    in one place instead of being re-derived in every exporter.
+
+CCLLAASSSSEESS
+    builtins.object
+        ImportFile
+
+    class IImmppoorrttFFiillee(builtins.object)
+     |  ImportFile(filename: 'str', columns: 'list[str]', rows: 'pd.DataFrame') -> None
+     |
+     |  One output CSV as a value: its filename, column order, and rows.
+     |
+     |  Exporters produce these without touching the filesystem, so their mapping
+     |  logic can be exercised in memory. :func:`write_import_files` performs the I/O.
+     |
+     |  Methods defined here:
+     |
+     |  ____eeqq____(self, other)
+     |      Return self==value.
+     |
+     |  ____iinniitt____(self, filename: 'str', columns: 'list[str]', rows: 'pd.DataFrame') -> None
+     |      Initialize self.  See help(type(self)) for accurate signature.
+     |
+     |  ____rreeppllaaccee____ = _replace(self, /, **changes) from dataclasses
+     |
+     |  ____rreepprr____(self)
+     |      Return repr(self).
+     |
+     |  ----------------------------------------------------------------------
+     |  Data descriptors defined here:
+     |
+     |  ____ddiicctt____
+     |      dictionary for instance variables
+     |
+     |  ____wweeaakkrreeff____
+     |      list of weak references to the object
+     |
+     |  ----------------------------------------------------------------------
+     |  Data and other attributes defined here:
+     |
+     |  ____aannnnoottaattiioonnss____ = {'columns': 'list[str]', 'filename': 'str', 'rows': ...
+     |
+     |  ____ddaattaaccllaassss__ffiieellddss____ = {'columns': Field(name='columns',type='list[str...
+     |
+     |  ____ddaattaaccllaassss__ppaarraammss____ = _DataclassParams(init=True,repr=True,eq=True,or...
+     |
+     |  ____hhaasshh____ = None
+     |
+     |  ____mmaattcchh__aarrggss____ = ('filename', 'columns', 'rows')
+
+FFUUNNCCTTIIOONNSS
+    ssaanniittiizzee__ttookkeenn(value: 'str') -> 'str'
+        Return a filesystem-safe token: unsafe chars -> ``_``, whitespace removed.
+
+    ssiittee__aabbbbrreevv__ffrroomm__ggrroouupp(group: 'pd.DataFrame', column: 'str' = 'Site Abbrev.') -> 'str'
+        Return the first non-empty site abbreviation in ``group`` (or ``""``).
+
+    ssiittee__ttookkeenn(site_name: 'str', site_abbrev: 'str | None' = None) -> 'str'
+        Token grouping outputs by site; prefers the abbreviation, falls back to the name.
+
+    wwrriittee__ccssvv(df: 'pd.DataFrame', path: 'Path', columns: 'list[str]') -> 'int'
+        Write ``df`` to ``path`` in ``columns`` order; return the number of rows.
+
+    wwrriittee__iimmppoorrtt__ffiilleess(files: 'list[ImportFile]', output_dir: 'Path') -> 'None'
+        Write each :class:`ImportFile` under ``output_dir`` in its column order.
+
+FFIILLEE
+    buildsheet/csvwriter.py
+

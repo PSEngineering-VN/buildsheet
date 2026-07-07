@@ -1,8 +1,8 @@
 CUCM Devices Export Documentation
-module export_cucm_devices
+module buildsheet.export_cucm_devices
 
 NNAAMMEE
-    export_cucm_devices - Generate Cisco CUCM device import CSVs from the Station Review sheet.
+    buildsheet.export_cucm_devices - Generate Cisco CUCM device import CSVs from the Station Review sheet.
 
 DDEESSCCRRIIPPTTIIOONN
     The module is responsible for reading the buildsheet, normalising the data, and
@@ -11,35 +11,19 @@ DDEESSCCRRIIPPTTIIOONN
     normalisation, etc.) live here as well.
 
 FFUUNNCCTTIIOONNSS
-    bbuuiilldd__mmaacc(phone_model: 'str', first: 'str', last: 'str', mac_input: 'str') -> 'str'
-        Return a CUCM-compliant MAC address, handling softphones specially.
-
     bbuuiilldd__rrooww(record: 'dict') -> 'dict'
         Construct a CUCM device import row from a Station Review record.
-
-    cclleeaann__ssttrr__sseerriieess(series: 'pd.Series') -> 'pd.Series'
-        Apply :func:`normalize_cell` across a pandas ``Series``.
-
-    ddiiggiittss__oonnllyy(s: 'str') -> 'str'
-        Return just the digits from ``s`` (or ``""`` when no digits present).
-
-    ddrroopp__eeffffeeccttiivveellyy__eemmppttyy__rroowwss(df: 'pd.DataFrame') -> 'pd.DataFrame'
-        Remove rows that are empty once normalised (treating markers as blanks).
 
     eexxppoorrtt__ddeevviicceess(xlsx_path: 'Path')
         Generate device import CSVs grouped by site and phone model.
 
-    eexxtteerrnnaall__mmaasskk__ffrroomm__oouuttbboouunndd__ccaalllleerr__iidd(outbound_caller_id: 'str', did: 'str') -> 'str'
-        Build the CUCM external phone number mask according to project rules.
-
-    ffiirrsstt__nn__lleetttteerrss(s: 'str', n: 'int') -> 'str'
-        Return the first ``n`` alphabetic characters from ``s``.
-
-    llaasstt__nn__ddiiggiittss(s: 'str', n: 'int') -> 'str'
-        Return the last ``n`` digits from ``s``.
-
-    lliimmiitt__lleenn(s: 'str', n: 'int') -> 'str'
-        Truncate ``s`` to ``n`` characters, guarding against ``None``.
+    eexxtteerrnnaall__mmaasskk__ffrroomm__oouuttbboouunndd__ccaalllleerr__iidd(
+        outbound_caller_id: 'str',
+        did: 'str',
+        directory_number: 'str',
+        mask_val: 'str'
+    ) -> 'str'
+        Resolve the external mask, preferring explicit column values.
 
     lliinnee__ccssss__ffrroomm__ppeerrmmiissssiioonnss(perm: 'str', default_css: 'str') -> 'str'
         Translate the Dialing Permissions value into a CUCM CSS name.
@@ -47,32 +31,21 @@ FFUUNNCCTTIIOONNSS
     llooaadd__ssttaattiioonn__rreevviieeww(xlsx_path: 'Path') -> 'pd.DataFrame'
         Load and clean the Station Review worksheet from ``xlsx_path``.
 
-    mmaaiinn()
-        CLI entry-point allowing the script to be run directly.
+    ppllaann__ddeevviicceess(df: 'pd.DataFrame') -> 'list[ImportFile]'
+        Build device-import ImportFiles per (site, phone model) from a loaded frame.
 
-    nnoorrmmaalliizzee__cceellll(value: 'object') -> 'str'
-        Return a trimmed string for ``value`` or ``""`` for configured empties.
-
-    nnoorrmmaalliizzee__hheeaaddeerr__cceellll(x: 'str') -> 'str'
-        Collapse whitespace and strip header cell text down to a single line.
-
-    oonnllyy__lleetttteerrss(s: 'str') -> 'str'
-        Return ``s`` with all non-letter characters removed.
-
-    ssttrriipp__lleeaaddiinngg__11(digits: 'str') -> 'str'
-        Remove a leading country-code ``1`` when the value is >= 11 digits.
+    vvooiicceemmaaiill__ppaarrttiittiioonnss(group: 'pd.DataFrame') -> 'list[tuple[str, pd.DataFrame]]'
+        Split a group into voicemail-enabled vs. disabled subsets.
 
 DDAATTAA
     CCSSSS__SSUUFFFFIIXX = 'Device-CSS'
+    DDEEVVIICCEE__IIMMPPOORRTT__CCOOLLUUMMNNSS = ['MAC ADDRESS', 'DESCRIPTION', 'DEVICE POOL', ...
     DDEEVVIICCEE__PPOOOOLL__SSUUFFFFIIXX = '-DP'
-    EEMMPPTTYY__MMAARRKKEERRSS = {'', 'n/a', 'na', 'nan', 'none', 'null'}
     EEXXTT__LLAASSTT__NN__DDEEFFAAUULLTT = 4
     LLIINNEE__CCSSSS__DDEEFFAAUULLTT = 'National-CSS'
     OOUUTTPPUUTT__DDIIRR = PosixPath('data/output/cisco_call_manager')
     RROOUUTTEE__PPAARRTTIITTIIOONN__DDEEFFAAUULLTT = 'DN-PT'
-    SSHHEEEETT__NNAAMMEE = 'Station Review'
-    XXLLSSXX__DDEEFFAAUULLTT = 'data/input/Verinext - Discovery Workbook.xlsx'
 
 FFIILLEE
-    /Users/joey.rivas@verinext.com/Development/projects/buildsheet/src/export_cucm_devices.py
+    buildsheet/export_cucm_devices.py
 

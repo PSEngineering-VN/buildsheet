@@ -1,21 +1,12 @@
 Unity Voicemail Export Documentation
-module export_unity_voicemail
+module buildsheet.export_unity_voicemail
 
 NNAAMMEE
-    export_unity_voicemail - Export Cisco Unity voicemail CSVs with optional COS overrides.
+    buildsheet.export_unity_voicemail - Export Cisco Unity voicemail CSVs with optional COS overrides.
 
 FFUUNNCCTTIIOONNSS
     bbuuiilldd__rrooww(rec: 'dict', cos_display_name: 'str') -> 'dict'
         Construct a Unity voicemail row from a Station Review record.
-
-    cclleeaann__ssttrr__sseerriieess(series: 'pd.Series') -> 'pd.Series'
-        Apply :func:`normalize_cell` to each value in ``series``.
-
-    ddiiggiittss__oonnllyy(s: 'str') -> 'str'
-        Return the digits from ``s`` (blank when none present).
-
-    ddrroopp__eeffffeeccttiivveellyy__eemmppttyy__rroowwss(df: 'pd.DataFrame') -> 'pd.DataFrame'
-        Drop rows that become empty after normalisation.
 
     eexxppoorrtt__uunniittyy__vvooiicceemmaaiill(
         xlsx_path: 'Path',
@@ -26,28 +17,21 @@ FFUUNNCCTTIIOONNSS
     llooaadd__ssttaattiioonn__rreevviieeww(xlsx_path: 'Path') -> 'pd.DataFrame'
         Load and sanitise the Station Review worksheet for Unity exports.
 
-    mmaaiinn()
-        Enable running the Unity exporter via ``python src/export_unity_voicemail.py``.
-
-    nnoorrmmaalliizzee__cceellll(value: 'object') -> 'str'
-        Normalise cell values, treating configured markers as empty.
-
-    nnoorrmmaalliizzee__hheeaaddeerr__cceellll(x: 'str') -> 'str'
-        Collapse whitespace and strip header text.
-
-    oonnllyy__lleetttteerrss(s: 'str') -> 'str'
-        Return letters from ``s``; drop everything else.
+    ppllaann__uunniittyy__vvooiicceemmaaiill(
+        df: 'pd.DataFrame',
+        cos_display_name: 'str' = 'Voice Mail User COS AMER'
+    ) -> 'list[ImportFile]'
+        Build the Unity import + LDAP ImportFiles per site from a loaded frame.
 
     wwaannttss__vvooiicceemmaaiill(val: 'str') -> 'bool'
         Return ``True`` when the value indicates voicemail should be enabled.
 
 DDAATTAA
     CCOOSS__DDIISSPPLLAAYY__NNAAMMEE__DDEEFFAAUULLTT = 'Voice Mail User COS AMER'
-    EEMMPPTTYY__MMAARRKKEERRSS = {'', 'n/a', 'na', 'nan', 'none', 'null'}
+    LLDDAAPP__CCOOLLUUMMNNSS = ['alias', 'LdapCcmUserId']
     OOUUTTPPUUTT__DDIIRR = PosixPath('data/output/cisco_call_manager')
-    SSHHEEEETT__NNAAMMEE = 'Station Review'
-    XXLLSSXX__DDEEFFAAUULLTT = 'data/input/Verinext - Discovery Workbook.xlsx'
+    UUNNIITTYY__CCOOLLUUMMNNSS = ['Alias', 'DisplayName', 'EmailAddress', 'MailName', '...
 
 FFIILLEE
-    /Users/joey.rivas@verinext.com/Development/projects/buildsheet/src/export_unity_voicemail.py
+    buildsheet/export_unity_voicemail.py
 

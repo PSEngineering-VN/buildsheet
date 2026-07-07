@@ -1,0 +1,47 @@
+Worksheet Reader Documentation
+module buildsheet.worksheet
+
+NNAAMMEE
+    buildsheet.worksheet - Reading and cleaning semi-structured vendor worksheets.
+
+DDEESSCCRRIIPPTTIIOONN
+    Discovery workbooks are hand-maintained spreadsheets: the real header row may
+    float below title/notes rows, merged cells leave ``Unnamed`` columns, and blank
+    or marker-only rows are common. This module concentrates the knowledge of how to
+    turn such a sheet into a tidy :class:`~pandas.DataFrame` so every exporter reads
+    its source the same way.
+
+    Cells are returned with their *original* values; only the empty-row detection
+    consults the normalised form. Callers normalise the specific columns they read
+    (see :func:`read_station_review`).
+
+FFUUNNCCTTIIOONNSS
+    ddeetteecctt__aanndd__cclleeaann(raw: 'pd.DataFrame') -> 'pd.DataFrame'
+        Detect the header row in ``raw`` and return a cleaned frame.
+
+        The header is taken to be the row with the most non-null cells within the
+        first ten rows. ``Unnamed``/blank columns and rows that are empty once
+        normalised (markers treated as blanks) are dropped. Cell values are left
+        untouched.
+
+    nnoorrmmaalliizzee__hheeaaddeerr__cceellll(x: 'object') -> 'str'
+        Collapse whitespace and strip a header cell down to a single line.
+
+    rreeaadd__sshheeeett(xlsx_path: 'Path', sheet_name: 'str') -> 'pd.DataFrame'
+        Read ``sheet_name`` from ``xlsx_path`` with header detection and cleaning.
+
+    rreeaadd__ssttaattiioonn__rreevviieeww(xlsx_path: 'Path', normalize_cols: 'list[str]') -> 'pd.DataFrame'
+        Read the Station Review sheet for a CUCM exporter.
+
+        ``normalize_cols`` are the columns the caller will read; each present column
+        is normalised (markers -> blank). Rows without a Group/Site Name are dropped.
+
+    rreessoollvvee__sshheeeett__nnaammee(names: 'list[str]', desired: 'str') -> 'str'
+        Resolve ``desired`` against ``names`` using case- and substring-matching.
+
+DDAATTAA
+    SSTTAATTIIOONN__RREEVVIIEEWW__SSHHEEEETT = 'Station Review'
+
+FFIILLEE
+    buildsheet/worksheet.py
+
