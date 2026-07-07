@@ -26,7 +26,30 @@ from .text import (
     last_n_digits as _last_n_digits,
 )
 from .worksheet import detect_and_clean, resolve_sheet_name
-from .csvwriter import site_token as _build_site_token
+from .csvwriter import (
+    site_token as _build_site_token,
+    ImportFile,
+    write_import_files,
+)
+
+
+def _site_files(
+    work: pd.DataFrame, columns: list[str], suffix: str
+) -> list[ImportFile]:
+    """Split a ``_SiteToken``-tagged work frame into one ImportFile per site.
+
+    ``work`` carries a ``_SiteToken`` column; each site's rows become a
+    ``<SiteToken>-<suffix>.csv`` payload in ``columns`` order.
+    """
+    files: list[ImportFile] = []
+    if work.empty:
+        return files
+    for site_token_value, group in work.groupby("_SiteToken"):
+        rows = group.drop(columns=["_SiteToken"]).reindex(columns=columns)
+        if rows.empty:
+            continue
+        files.append(ImportFile(f"{site_token_value}-{suffix}.csv", columns, rows))
+    return files
 
 warnings.filterwarnings(
     "ignore",
@@ -147,36 +170,24 @@ def _require_columns(
 # ----------------------------
 # Zoom: users.csv (<Site Name> users.csv)
 # ----------------------------
-def _export_zoom_users(xlsx_path: Path):
-    """Export per-site user email lists from the Zoom buildsheet."""
+def plan_zoom_users(df: pd.DataFrame, sheet_used: str | None = None) -> list[ImportFile]:
+    """Build per-site Zoom user email ImportFiles from a cleaned User sheet."""
     email_col = COLS_USERS["email"]
     site_col = COLS_USERS.get("site_name", COLS_COMMON["site_name"])
-    required = [email_col, site_col]
-    try:
-        df, sheet_used = _read_sheet(
-            xlsx_path, ZOOM_USERS_SHEET, required_columns=required
-        )
-    except ValueError as exc:
-        print(f"Zoom users: {exc}. Skipping export.")
-        return
-
-    # Columns to use (fall back to COLS_COMMON if not provided in COLS_USERS)
     site_abbrev_col = COLS_USERS.get("site_abbrev", COLS_COMMON.get("site_abbrev"))
 
     _require_columns(
         df, {"email": email_col, "site_name": site_col}, "Zoom users", sheet_used
     )
 
+    df = df.copy()
     df[email_col] = _clean_series(df[email_col])
     df[site_col] = _clean_series(df[site_col])
     if site_abbrev_col and site_abbrev_col in df.columns:
         df[site_abbrev_col] = _clean_series(df[site_abbrev_col])
     df = df[(df[email_col] != "") & (df[site_col] != "")].reset_index(drop=True)
     if df.empty:
-        print("Zoom users: no rows with email + site name found. Nothing to export.")
-        return
-
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
+        return []
 
     if site_abbrev_col and site_abbrev_col in df.columns:
         site_tokens = df.apply(
@@ -191,9 +202,9 @@ def _export_zoom_users(xlsx_path: Path):
     df = df.assign(_SiteToken=site_tokens)
     df = df[df["_SiteToken"] != "UnknownSite"].reset_index(drop=True)
     if df.empty:
-        print("Zoom users: no rows with usable site token. Nothing to export.")
-        return
+        return []
 
+    files: list[ImportFile] = []
     for site_token_value, group in df.groupby(df["_SiteToken"]):
         emails = _clean_series(group[email_col]).str.lower()
         # basic email sanity
@@ -205,30 +216,43 @@ def _export_zoom_users(xlsx_path: Path):
         out_df = out_df[out_df["Email"] != ""]
         if out_df.empty:
             continue
+        files.append(ImportFile(f"{site_token_value}-ZoomUsers.csv", ["Email"], out_df))
+    return files
 
-        out_path = OUT_DIR / f"{site_token_value}-ZoomUsers.csv"
-        out_df.to_csv(out_path, index=False)
-        print(f"Zoom users: wrote {len(out_df)} rows -> {out_path}")
+
+def _export_zoom_users(xlsx_path: Path):
+    """Export per-site user email lists from the Zoom buildsheet."""
+    email_col = COLS_USERS["email"]
+    site_col = COLS_USERS.get("site_name", COLS_COMMON["site_name"])
+    try:
+        df, sheet_used = _read_sheet(
+            xlsx_path, ZOOM_USERS_SHEET, required_columns=[email_col, site_col]
+        )
+    except ValueError as exc:
+        print(f"Zoom users: {exc}. Skipping export.")
+        return
+    write_import_files(plan_zoom_users(df, sheet_used), OUT_DIR)
 
 
 # ----------------------------
 # Zoom: devices.csv (<Site Name> devices.csv)
 # ----------------------------
-def _export_zoom_devices(xlsx_path: Path):
-    """Export per-site device inventories from the `Phones` worksheet."""
-    required_cols = list(COLS_DEVICES.values())
-    try:
-        df, sheet_used = _read_sheet(
-            xlsx_path,
-            ZOOM_DEVICES_SHEET,
-            required_columns=required_cols,
-        )
-    except ValueError as exc:
-        print(f"Zoom devices: {exc}. Skipping export.")
-        return
+DEVICE_COLUMNS = [
+    "Display Name",
+    "Description",
+    "Mac Address",
+    "Manufacturer",
+    "Model",
+    "Provision Template",
+    "Site Code",
+]
 
+
+def plan_zoom_devices(df: pd.DataFrame, sheet_used: str | None = None) -> list[ImportFile]:
+    """Build per-site device inventory ImportFiles from a cleaned Phones sheet."""
     _require_columns(df, COLS_DEVICES, "Zoom devices", sheet_used)
 
+    df = df.copy()
     for col_name in COLS_DEVICES.values():
         df[col_name] = _clean_series(df[col_name])
 
@@ -240,29 +264,17 @@ def _export_zoom_devices(xlsx_path: Path):
         & (df[COLS_DEVICES["site_name"]] != "")
     ].reset_index(drop=True)
     if df.empty:
-        print("Zoom devices: no rows with required fields. Nothing to export.")
-        return
-
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
+        return []
 
     description = df[COLS_DEVICES["description"]]
-    siteab = df[COLS_DEVICES["site_abbrev"]]
     sitecd = df[COLS_DEVICES["site_code"]]
-    sitenm = df[COLS_DEVICES["site_name"]]
-    pmod = df[COLS_DEVICES["phone_model"]]
     mac = df[COLS_DEVICES["mac"]].apply(_norm_mac)
 
-    def split_phone_model(s: str) -> tuple[str, str]:
-        toks = re.split(r"\s+", s.strip())
-        manu = toks[0] if toks else ""
-        mdl = toks[1].lower() if len(toks) > 1 else ""
-        return manu, mdl
-
-    manu_model = pmod.apply(split_phone_model)
+    manu_model = df[COLS_DEVICES["phone_model"]].apply(_split_phone_model)
     manufacturer = manu_model.apply(lambda t: t[0])
     model_lower = manu_model.apply(lambda t: t[1])
 
-    site_token = df.apply(
+    site_tokens = df.apply(
         lambda row: _build_site_token(
             row.get(COLS_DEVICES["site_name"], ""),
             row.get(COLS_DEVICES["site_abbrev"], ""),
@@ -279,7 +291,7 @@ def _export_zoom_devices(xlsx_path: Path):
             "Model": model_lower,
             "Provision Template": "",
             "Site Code": sitecd,
-            "_SiteToken": site_token,
+            "_SiteToken": site_tokens,
         }
     )
 
@@ -295,49 +307,40 @@ def _export_zoom_devices(xlsx_path: Path):
     ]
     work = work[work["Display Name"] != ""]
 
-    if work.empty:
-        print("Zoom devices: no valid device rows after cleanup. Nothing to export.")
+    return _site_files(work, DEVICE_COLUMNS, "ZoomDevices")
+
+
+def _export_zoom_devices(xlsx_path: Path):
+    """Export per-site device inventories from the `Phones` worksheet."""
+    try:
+        df, sheet_used = _read_sheet(
+            xlsx_path, ZOOM_DEVICES_SHEET, required_columns=list(COLS_DEVICES.values())
+        )
+    except ValueError as exc:
+        print(f"Zoom devices: {exc}. Skipping export.")
         return
-
-    # Emit one file per site
-    for site_token_value, group in work.groupby(work["_SiteToken"]):
-        out = group.drop(columns=["_SiteToken"])
-        cols_order = [
-            "Display Name",
-            "Description",
-            "Mac Address",
-            "Manufacturer",
-            "Model",
-            "Provision Template",
-            "Site Code",
-        ]
-        out = out.reindex(columns=cols_order)
-        out_path = OUT_DIR / f"{site_token_value}-ZoomDevices.csv"
-        out.to_csv(out_path, index=False)
-        print(f"Zoom devices: wrote {len(out)} rows -> {out_path}")
+    write_import_files(plan_zoom_devices(df, sheet_used), OUT_DIR)
 
 
-def _export_zoom_user_phones(xlsx_path: Path) -> pd.DataFrame:
-    """Build a consolidated dataframe describing user-owned desk phones."""
+def _user_phone_columns():
+    """Column-name lookups shared by the user-phone read and build steps."""
     email_col = COLS_USERS["email"]
     site_col = COLS_USERS.get("site_name", COLS_COMMON["site_name"])
+    site_abbrev_col = COLS_USERS.get("site_abbrev", COLS_COMMON.get("site_abbrev"))
+    return email_col, site_col, site_abbrev_col
+
+
+def build_user_phones(df: pd.DataFrame, sheet_used: str | None = None) -> pd.DataFrame:
+    """Build the consolidated user-owned desk phone frame (with _SiteToken)."""
+    email_col, site_col, site_abbrev_col = _user_phone_columns()
     first_col = "First Name"
     last_col = "Last Name"
     site_code_col = "Site Code"
     phone_col = "Phone Number"
     mac_col = "Phone MAC Address"
     phone_model_col = "Phone Model"
-    site_abbrev_col = COLS_USERS.get("site_abbrev", COLS_COMMON.get("site_abbrev"))
-    required = [email_col, first_col, last_col, site_col, site_code_col, phone_col, mac_col, phone_model_col]
-    if site_abbrev_col:
-        required.append(site_abbrev_col)
 
-    try:
-        df, sheet_used = _read_sheet(xlsx_path, ZOOM_USERS_SHEET, required_columns=required)
-    except ValueError as exc:
-        print(f"Zoom user phones: {exc}. Skipping export.")
-        return pd.DataFrame(columns=USER_PHONE_COLUMNS + ["_SiteToken"])
-
+    df = df.copy()
     needed = {
         "email": email_col,
         "first": first_col,
@@ -411,21 +414,32 @@ def _export_zoom_user_phones(xlsx_path: Path) -> pd.DataFrame:
     return work.reset_index(drop=True)
 
 
-def _export_zoom_common_area_phones(xlsx_path: Path, user_phone_macs: set[str]) -> pd.DataFrame:
-    """Build a dataframe of common-area phones, removing MACs in ``user_phone_macs``."""
-    required_cols = list(COLS_DEVICES.values())
+def _export_zoom_user_phones(xlsx_path: Path) -> pd.DataFrame:
+    """Read the User sheet and build the user-phone frame (with _SiteToken)."""
+    email_col, site_col, site_abbrev_col = _user_phone_columns()
+    required = [
+        email_col, "First Name", "Last Name", site_col, "Site Code",
+        "Phone Number", "Phone MAC Address", "Phone Model",
+    ]
+    if site_abbrev_col:
+        required.append(site_abbrev_col)
     try:
         df, sheet_used = _read_sheet(
-            xlsx_path,
-            ZOOM_DEVICES_SHEET,
-            required_columns=required_cols,
+            xlsx_path, ZOOM_USERS_SHEET, required_columns=required
         )
     except ValueError as exc:
-        print(f"Zoom common area phones: {exc}. Skipping export.")
-        return pd.DataFrame(columns=COMMON_AREA_COLUMNS + ["_SiteToken"])
+        print(f"Zoom user phones: {exc}. Skipping export.")
+        return pd.DataFrame(columns=USER_PHONE_COLUMNS + ["_SiteToken"])
+    return build_user_phones(df, sheet_used)
 
+
+def build_common_area_phones(
+    df: pd.DataFrame, user_phone_macs: set[str], sheet_used: str | None = None
+) -> pd.DataFrame:
+    """Build the common-area phone frame (with _SiteToken), minus user-phone MACs."""
     _require_columns(df, COLS_DEVICES, "Zoom common area phones", sheet_used)
 
+    df = df.copy()
     for col_name in COLS_DEVICES.values():
         df[col_name] = _clean_series(df[col_name])
 
@@ -498,8 +512,22 @@ def _export_zoom_common_area_phones(xlsx_path: Path, user_phone_macs: set[str]) 
     return work.reset_index(drop=True)
 
 
-def _export_zoom_update_users(xlsx_path: Path) -> pd.DataFrame:
-    """Build a dataframe for Zoom's update user import template."""
+def _export_zoom_common_area_phones(
+    xlsx_path: Path, user_phone_macs: set[str]
+) -> pd.DataFrame:
+    """Read the Phones sheet and build the common-area phone frame."""
+    try:
+        df, sheet_used = _read_sheet(
+            xlsx_path, ZOOM_DEVICES_SHEET, required_columns=list(COLS_DEVICES.values())
+        )
+    except ValueError as exc:
+        print(f"Zoom common area phones: {exc}. Skipping export.")
+        return pd.DataFrame(columns=COMMON_AREA_COLUMNS + ["_SiteToken"])
+    return build_common_area_phones(df, user_phone_macs, sheet_used)
+
+
+def build_update_users(df: pd.DataFrame, sheet_used: str | None = None) -> pd.DataFrame:
+    """Build the Zoom update-user frame (with _SiteToken)."""
     email_col = COLS_USERS["email"]
     site_col = COLS_USERS.get("site_name", COLS_COMMON["site_name"])
     site_abbrev_col = COLS_USERS.get("site_abbrev", COLS_COMMON.get("site_abbrev"))
@@ -515,15 +543,6 @@ def _export_zoom_update_users(xlsx_path: Path) -> pd.DataFrame:
     intl_col = "International Dialing"
     voicemail_col = "Voicemail"
 
-    required = [email_col, site_col, site_code_col]
-    try:
-        df, sheet_used = _read_sheet(
-            xlsx_path, ZOOM_USERS_SHEET, required_columns=required
-        )
-    except ValueError as exc:
-        print(f"Zoom update users: {exc}. Skipping export.")
-        return pd.DataFrame(columns=UPDATE_USER_COLUMNS + ["_SiteToken"])
-
     _require_columns(
         df,
         {"email": email_col, "site_name": site_col, "site_code": site_code_col},
@@ -531,6 +550,7 @@ def _export_zoom_update_users(xlsx_path: Path) -> pd.DataFrame:
         sheet_used,
     )
 
+    df = df.copy()
     columns_to_clean = {
         email_col,
         site_col,
@@ -644,23 +664,29 @@ def _export_zoom_update_users(xlsx_path: Path) -> pd.DataFrame:
     return work.reset_index(drop=True)
 
 
-def _export_zoom_update_common_area(
-    xlsx_path: Path, user_phone_macs: set[str]
-) -> pd.DataFrame:
-    """Build a dataframe for Zoom's update common-area import template."""
-    required_cols = list(COLS_DEVICES.values())
+def _export_zoom_update_users(xlsx_path: Path) -> pd.DataFrame:
+    """Read the User sheet and build the update-user frame."""
+    email_col = COLS_USERS["email"]
+    site_col = COLS_USERS.get("site_name", COLS_COMMON["site_name"])
     try:
         df, sheet_used = _read_sheet(
             xlsx_path,
-            ZOOM_DEVICES_SHEET,
-            required_columns=required_cols,
+            ZOOM_USERS_SHEET,
+            required_columns=[email_col, site_col, "Site Code"],
         )
     except ValueError as exc:
-        print(f"Zoom update common area: {exc}. Skipping export.")
-        return pd.DataFrame(columns=UPDATE_CA_COLUMNS + ["_SiteToken"])
+        print(f"Zoom update users: {exc}. Skipping export.")
+        return pd.DataFrame(columns=UPDATE_USER_COLUMNS + ["_SiteToken"])
+    return build_update_users(df, sheet_used)
 
+
+def build_update_common_area(
+    df: pd.DataFrame, user_phone_macs: set[str], sheet_used: str | None = None
+) -> pd.DataFrame:
+    """Build the Zoom update common-area frame (with _SiteToken)."""
     _require_columns(df, COLS_DEVICES, "Zoom update common area", sheet_used)
 
+    df = df.copy()
     extension_col = "Extension"
     phone_number_col = "Phone Number"
     outbound_col = "Outbound Caller ID"
@@ -754,6 +780,20 @@ def _export_zoom_update_common_area(
     return work.reset_index(drop=True)
 
 
+def _export_zoom_update_common_area(
+    xlsx_path: Path, user_phone_macs: set[str]
+) -> pd.DataFrame:
+    """Read the Phones sheet and build the update common-area frame."""
+    try:
+        df, sheet_used = _read_sheet(
+            xlsx_path, ZOOM_DEVICES_SHEET, required_columns=list(COLS_DEVICES.values())
+        )
+    except ValueError as exc:
+        print(f"Zoom update common area: {exc}. Skipping export.")
+        return pd.DataFrame(columns=UPDATE_CA_COLUMNS + ["_SiteToken"])
+    return build_update_common_area(df, user_phone_macs, sheet_used)
+
+
 # ----------------------------
 # Public entry for runner
 # ----------------------------
@@ -790,97 +830,54 @@ def run_zoom(xlsx_path: Path, subsets: list[str] | None):
 
     user_phone_df: pd.DataFrame | None = None
 
+    def _user_phone_macs() -> set[str]:
+        """Return (and cache) the set of user-phone MACs used to dedupe CA phones."""
+        nonlocal user_phone_df
+        if user_phone_df is None:
+            user_phone_df = _export_zoom_user_phones(xlsx_path)
+        if user_phone_df is not None and not user_phone_df.empty:
+            return set(user_phone_df["Desk Phone 1's MAC Address"].tolist())
+        return set()
+
     if "zoom_user_phones" in chosen:
         print("\n=== Zoom: user phones ===")
         user_phone_df = _export_zoom_user_phones(xlsx_path)
-        if not user_phone_df.empty:
-            OUT_DIR.mkdir(parents=True, exist_ok=True)
-            total_rows = 0
-            for site_token_value, group in user_phone_df.groupby("_SiteToken"):
-                out = group.drop(columns=["_SiteToken"])
-                out = out.reindex(columns=USER_PHONE_COLUMNS)
-                if out.empty:
-                    continue
-                out_path = OUT_DIR / f"{site_token_value}-ZoomUserPhones.csv"
-                out.to_csv(out_path, index=False)
-                rows = len(out)
-                total_rows += rows
-                print(f"Zoom user phones: wrote {rows} rows -> {out_path}")
-            if total_rows == 0:
-                print("Zoom user phones: no data written.")
-        else:
-            print("Zoom user phones: no data written.")
+        write_import_files(
+            _site_files(user_phone_df, USER_PHONE_COLUMNS, "ZoomUserPhones"), OUT_DIR
+        )
 
     if "zoom_update" in chosen:
         print("\n=== Zoom: update users.csv ===")
-        update_users_df = _export_zoom_update_users(xlsx_path)
-        if not update_users_df.empty:
-            OUT_DIR.mkdir(parents=True, exist_ok=True)
-            total_rows = 0
-            for site_token_value, group in update_users_df.groupby("_SiteToken"):
-                out = group.drop(columns=["_SiteToken"]).reindex(columns=UPDATE_USER_COLUMNS)
-                if out.empty:
-                    continue
-                out_path = OUT_DIR / f"{site_token_value}-ZoomUpdateUsers.csv"
-                out.to_csv(out_path, index=False)
-                rows = len(out)
-                total_rows += rows
-                print(f"Zoom update users: wrote {rows} rows -> {out_path}")
-            if total_rows == 0:
-                print("Zoom update users: no data written.")
-        else:
-            print("Zoom update users: no data written.")
+        write_import_files(
+            _site_files(
+                _export_zoom_update_users(xlsx_path),
+                UPDATE_USER_COLUMNS,
+                "ZoomUpdateUsers",
+            ),
+            OUT_DIR,
+        )
 
     if "zoom_ca" in chosen:
         print("\n=== Zoom: update ca.csv ===")
-        if user_phone_df is None:
-            user_phone_df = _export_zoom_user_phones(xlsx_path)
-        user_macs = (
-            set(user_phone_df["Desk Phone 1's MAC Address"].tolist())
-            if user_phone_df is not None and not user_phone_df.empty
-            else set()
+        write_import_files(
+            _site_files(
+                _export_zoom_update_common_area(xlsx_path, _user_phone_macs()),
+                UPDATE_CA_COLUMNS,
+                "ZoomUpdateCA",
+            ),
+            OUT_DIR,
         )
-        update_ca_df = _export_zoom_update_common_area(xlsx_path, user_macs)
-        if not update_ca_df.empty:
-            OUT_DIR.mkdir(parents=True, exist_ok=True)
-            total_rows = 0
-            for site_token_value, group in update_ca_df.groupby("_SiteToken"):
-                out = group.drop(columns=["_SiteToken"]).reindex(columns=UPDATE_CA_COLUMNS)
-                if out.empty:
-                    continue
-                out_path = OUT_DIR / f"{site_token_value}-ZoomUpdateCA.csv"
-                out.to_csv(out_path, index=False)
-                rows = len(out)
-                total_rows += rows
-                print(f"Zoom update common area: wrote {rows} rows -> {out_path}")
-            if total_rows == 0:
-                print("Zoom update common area: no data written.")
-        else:
-            print("Zoom update common area: no data written.")
 
     if "zoom_common_area_phones" in chosen:
         print("\n=== Zoom: common area phones ===")
-        if user_phone_df is None:
-            user_phone_df = _export_zoom_user_phones(xlsx_path)
-        user_macs = set(user_phone_df["Desk Phone 1's MAC Address"].tolist()) if user_phone_df is not None and not user_phone_df.empty else set()
-        common_area_df = _export_zoom_common_area_phones(xlsx_path, user_macs)
-        if not common_area_df.empty:
-            OUT_DIR.mkdir(parents=True, exist_ok=True)
-            total_rows = 0
-            for site_token_value, group in common_area_df.groupby("_SiteToken"):
-                out = group.drop(columns=["_SiteToken"])
-                out = out.reindex(columns=COMMON_AREA_COLUMNS)
-                if out.empty:
-                    continue
-                out_path = OUT_DIR / f"{site_token_value}-ZoomCommonAreaPhones.csv"
-                out.to_csv(out_path, index=False)
-                rows = len(out)
-                total_rows += rows
-                print(f"Zoom common area phones: wrote {rows} rows -> {out_path}")
-            if total_rows == 0:
-                print("Zoom common area phones: no data written.")
-        else:
-            print("Zoom common area phones: no data written.")
+        write_import_files(
+            _site_files(
+                _export_zoom_common_area_phones(xlsx_path, _user_phone_macs()),
+                COMMON_AREA_COLUMNS,
+                "ZoomCommonAreaPhones",
+            ),
+            OUT_DIR,
+        )
 USER_PHONE_COLUMNS = [
     "Email",
     "First Name",
