@@ -13,6 +13,7 @@ from .text import (
 )
 from .worksheet import read_station_review
 from .device_id import softphone_id
+from .csvwriter import site_token, site_abbrev_from_group, write_csv
 
 # ---- Configurable defaults (easy to change per customer) ----
 ROUTE_PARTITION_DEFAULT = "DN-PT"  # Route Partition 1 (fallback)
@@ -196,27 +197,8 @@ def export_softphones(xlsx_path: Path):
             out_df = pd.DataFrame(out_rows)
 
             # File name uses Site Abbrev. (no spaces) with hyphen, e.g. <SiteAbbrev>-SoftphoneDeviceImport.csv
-            site_abbrev = ""
-            if "Site Abbrev." in vm_group.columns:
-                abbrevs = clean_str_series(vm_group["Site Abbrev."])
-                non_empty = abbrevs[abbrevs != ""]
-                if not non_empty.empty:
-                    site_abbrev = non_empty.iloc[0]
-
-            site_token_source = site_abbrev or site_name
-            site_token = re.sub(r"[\\/:*?\"<>|]", "_", site_token_source)
-            site_token = re.sub(r"\s+", "", site_token)
-            if not site_token:
-                site_token = "UnknownSite"
-
-            phone_model = "Softphone"
-            model_token = re.sub(r"[\\/:*?\"<>|]", "_", phone_model)
-            model_token = re.sub(r"\s+", "", model_token)
-            if not model_token:
-                model_token = "Softphone"
-
-            out_name = f"{site_token}-{model_token}{suffix}DeviceImport.csv"
-            out_path = OUTPUT_DIR / out_name
+            token = site_token(site_name, site_abbrev_from_group(vm_group))
+            out_path = OUTPUT_DIR / f"{token}-Softphone{suffix}DeviceImport.csv"
 
             # Ensure column order matches the CUCM template
             cols = [
@@ -235,6 +217,5 @@ def export_softphones(xlsx_path: Path):
                 "LINE DESCRIPTION 1",
                 "EXTERNAL PHONE NUMBER MASK 1",
             ]
-            out_df = out_df.reindex(columns=cols)
-            out_df.to_csv(out_path, index=False)
-            print(f"Wrote {len(out_df)} rows -> {out_path}")
+            n = write_csv(out_df, out_path, cols)
+            print(f"Wrote {n} rows -> {out_path}")

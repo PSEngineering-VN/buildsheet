@@ -26,6 +26,7 @@ from .text import (
     last_n_digits as _last_n_digits,
 )
 from .worksheet import detect_and_clean, resolve_sheet_name
+from .csvwriter import site_token as _build_site_token
 
 warnings.filterwarnings(
     "ignore",
@@ -36,29 +37,6 @@ warnings.filterwarnings(
 
 DEFAULT_XLSX = "data/input/Verinext - Zoom Buildsheet.xlsx"
 OUT_DIR = Path("data/output/zoom")
-
-
-def _sanitize_token(value: str) -> str:
-    token = re.sub(r"[\\/:*?\"<>|]", "_", value or "")
-    token = re.sub(r"\s+", "", token)
-    return token or "Unknown"
-
-
-def _build_site_token(site_name: str, site_abbrev: str | None = None) -> str:
-    """Return a filesystem-safe token for grouping output files by site.
-
-    The token prefers the site abbreviation, falling back to the site name when
-    necessary. Characters that are unsafe for filenames are replaced and all
-    whitespace removed.  When neither value is usable the token defaults to
-    ``"UnknownSite"`` so downstream deduplication can still run.
-    """
-    candidate = site_abbrev or site_name
-    token = _sanitize_token(candidate)
-    if token == "Unknown" and site_abbrev and site_name:
-        token = _sanitize_token(site_name)
-    if token == "Unknown":
-        token = "UnknownSite"
-    return token
 
 
 # ============================================================================

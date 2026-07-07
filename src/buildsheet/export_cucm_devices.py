@@ -8,7 +8,6 @@ normalisation, etc.) live here as well.
 
 from __future__ import annotations
 from pathlib import Path
-import re
 import pandas as pd
 
 from .text import (
@@ -19,6 +18,7 @@ from .text import (
 )
 from .worksheet import read_station_review
 from .device_id import mac_address_field
+from .csvwriter import site_token, site_abbrev_from_group, sanitize_token, write_csv
 
 # ---------- Customer-tunable defaults ----------
 ROUTE_PARTITION_DEFAULT = "DN-PT"  # Route Partition 1 fallback
@@ -204,27 +204,10 @@ def export_devices(xlsx_path: Path):
             ]
             out_df = pd.DataFrame(out_rows)
 
-            # File name now uses Site Abbrev. (no spaces) with hyphen separator, e.g. <SiteAbbrev>-<Model>DeviceImport.csv
-            site_abbrev = ""
-            if "Site Abbrev." in vm_group.columns:
-                abbrevs = clean_str_series(vm_group["Site Abbrev."])
-                non_empty = abbrevs[abbrevs != ""]
-                if not non_empty.empty:
-                    site_abbrev = non_empty.iloc[0]
-
-            site_token_source = site_abbrev or site_name
-            site_token = re.sub(r"[\\/:*?\"<>|]", "_", site_token_source)
-            site_token = re.sub(r"\s+", "", site_token)
-            if not site_token:
-                site_token = "UnknownSite"
-
-            safe_model = re.sub(r"[\\/:*?\"<>|]", "_", phone_model)
-            safe_model = re.sub(r"\s+", "", safe_model)
-            if not safe_model:
-                safe_model = "UnknownModel"
-
-            out_name = f"{site_token}-{safe_model}{suffix}DeviceImport.csv"
-            out_path = OUTPUT_DIR / out_name
+            # File name uses Site Abbrev. (no spaces) with hyphen separator, e.g. <SiteAbbrev>-<Model>DeviceImport.csv
+            token = site_token(site_name, site_abbrev_from_group(vm_group))
+            safe_model = sanitize_token(phone_model) or "UnknownModel"
+            out_path = OUTPUT_DIR / f"{token}-{safe_model}{suffix}DeviceImport.csv"
 
             # Column order to match your CUCM Device Import template
             cols = [
@@ -243,6 +226,5 @@ def export_devices(xlsx_path: Path):
                 "LINE DESCRIPTION 1",
                 "EXTERNAL PHONE NUMBER MASK 1",
             ]
-            out_df = out_df.reindex(columns=cols)
-            out_df.to_csv(out_path, index=False)
-            print(f"Wrote {len(out_df)} rows -> {out_path}")
+            n = write_csv(out_df, out_path, cols)
+            print(f"Wrote {n} rows -> {out_path}")

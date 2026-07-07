@@ -5,9 +5,9 @@ from pathlib import Path
 import re
 import pandas as pd
 
-from .text import clean_str_series
 from .worksheet import read_station_review
 from .device_id import controlled_device_name
+from .csvwriter import site_token, site_abbrev_from_group, write_csv
 
 # ---------- Config (customer-tunable) ----------
 ROUTE_PARTITION_DEFAULT = "DN-PT"  # used in "PRIMARY EXTENSION"
@@ -94,20 +94,7 @@ def export_users(xlsx_path: Path):
         if out_df.empty:
             continue
 
-        site_abbrev = ""
-        if "Site Abbrev." in group.columns:
-            abbrevs = clean_str_series(group["Site Abbrev."])
-            non_empty = abbrevs[abbrevs != ""]
-            if not non_empty.empty:
-                site_abbrev = non_empty.iloc[0]
-
-        site_token_source = site_abbrev or site_name
-        site_token = re.sub(r"[\\/:*?\"<>|]", "_", site_token_source)
-        site_token = re.sub(r"\s+", "", site_token)
-        if not site_token:
-            site_token = "UnknownSite"
-
-        out_name = f"{site_token}-UserImport.csv"
-        out_path = OUTPUT_DIR / out_name
-        out_df.to_csv(out_path, index=False)
-        print(f"Wrote {len(out_df)} rows -> {out_path}")
+        token = site_token(site_name, site_abbrev_from_group(group))
+        out_path = OUTPUT_DIR / f"{token}-UserImport.csv"
+        n = write_csv(out_df, out_path, cols)
+        print(f"Wrote {n} rows -> {out_path}")

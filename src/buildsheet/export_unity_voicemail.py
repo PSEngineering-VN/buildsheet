@@ -2,15 +2,11 @@
 
 from __future__ import annotations
 from pathlib import Path
-import re
 import pandas as pd
 
-from .text import (
-    clean_str_series,
-    digits_only,
-    only_letters,
-)
+from .text import digits_only, only_letters
 from .worksheet import read_station_review
+from .csvwriter import site_token, site_abbrev_from_group
 
 # ---------- Config ----------
 COS_DISPLAY_NAME_DEFAULT = "Voice Mail User COS AMER"
@@ -114,20 +110,8 @@ def export_unity_voicemail(
         ]
         out_df = out_df.reindex(columns=cols)
 
-        site_abbrev = ""
-        if "Site Abbrev." in group.columns:
-            abbrevs = clean_str_series(group["Site Abbrev."])
-            non_empty = abbrevs[abbrevs != ""]
-            if not non_empty.empty:
-                site_abbrev = non_empty.iloc[0]
-
-        site_token_source = site_abbrev or site_name
-        site_token = re.sub(r"[\\/:*?\"<>|]", "_", site_token_source)
-        site_token = re.sub(r"\s+", "", site_token)
-        if not site_token:
-            site_token = "UnknownSite"
-
-        out_path = OUTPUT_DIR / f"{site_token}-UnityVoicemailImport.csv"
+        token = site_token(site_name, site_abbrev_from_group(group))
+        out_path = OUTPUT_DIR / f"{token}-UnityVoicemailImport.csv"
         # --- Dedupe & normalize (Unity) ---
         # Normalize fields to avoid false duplicates from casing/spacing/formatting
         out_df["Alias"] = out_df["Alias"].astype(str).str.strip()
@@ -153,6 +137,6 @@ def export_unity_voicemail(
         ldap_df = out_df[["Alias"]].copy()
         ldap_df.rename(columns={"Alias": "alias"}, inplace=True)
         ldap_df["LdapCcmUserId"] = ldap_df["alias"]
-        ldap_path = OUTPUT_DIR / f"{site_token}-UnityVoicemailLDAP.csv"
+        ldap_path = OUTPUT_DIR / f"{token}-UnityVoicemailLDAP.csv"
         ldap_df.to_csv(ldap_path, index=False)
         print(f"Wrote {len(ldap_df)} rows -> {ldap_path}")
