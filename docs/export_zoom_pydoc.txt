@@ -18,6 +18,32 @@ DDEESSCCRRIIPPTTIIOONN
     buildsheet layout changes or additional Zoom exports are required.
 
 FFUUNNCCTTIIOONNSS
+    bbuuiilldd__ccoommmmoonn__aarreeaa__pphhoonneess(
+        df: 'pd.DataFrame',
+        user_phone_macs: 'set[str]',
+        sheet_used: 'str | None' = None
+    ) -> 'pd.DataFrame'
+        Build the common-area phone frame (with _SiteToken), minus user-phone MACs.
+
+    bbuuiilldd__uuppddaattee__ccoommmmoonn__aarreeaa(
+        df: 'pd.DataFrame',
+        user_phone_macs: 'set[str]',
+        sheet_used: 'str | None' = None
+    ) -> 'pd.DataFrame'
+        Build the Zoom update common-area frame (with _SiteToken).
+
+    bbuuiilldd__uuppddaattee__uusseerrss(df: 'pd.DataFrame', sheet_used: 'str | None' = None) -> 'pd.DataFrame'
+        Build the Zoom update-user frame (with _SiteToken).
+
+    bbuuiilldd__uusseerr__pphhoonneess(df: 'pd.DataFrame', sheet_used: 'str | None' = None) -> 'pd.DataFrame'
+        Build the consolidated user-owned desk phone frame (with _SiteToken).
+
+    ppllaann__zzoooomm__ddeevviicceess(df: 'pd.DataFrame', sheet_used: 'str | None' = None) -> 'list[ImportFile]'
+        Build per-site device inventory ImportFiles from a cleaned Phones sheet.
+
+    ppllaann__zzoooomm__uusseerrss(df: 'pd.DataFrame', sheet_used: 'str | None' = None) -> 'list[ImportFile]'
+        Build per-site Zoom user email ImportFiles from a cleaned User sheet.
+
     rruunn__zzoooomm(xlsx_path: 'Path', subsets: 'list[str] | None')
         Entry point for all Zoom exports driven by ``run_vendor_exports``.
 
@@ -30,6 +56,7 @@ DDAATTAA
     DDEEFFAAUULLTT__PPAACCKKAAGGEE = 'US/CA Unlimited'
     DDEEFFAAUULLTT__SSEELLEECCTT__OOUUTTBBOOUUNNDD__CCAALLLLEERR__IIDD = 'off'
     DDEEFFAAUULLTT__XXLLSSXX = 'data/input/Verinext - Zoom Buildsheet.xlsx'
+    DDEEVVIICCEE__CCOOLLUUMMNNSS = ['Display Name', 'Description', 'Mac Address', 'Manuf...
     OOUUTT__DDIIRR = PosixPath('data/output/zoom')
     UUPPDDAATTEE__CCAA__CCOOLLUUMMNNSS = ['Display Name', 'Package', 'Site Name', 'Site Cod...
     UUPPDDAATTEE__UUSSEERR__CCOOLLUUMMNNSS = ['Email', 'First Name', 'Last Name', 'Package', ...
