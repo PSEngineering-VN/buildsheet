@@ -100,20 +100,22 @@ def test_plan_line_appear_requires_ad_did_and_device():
     assert len(files[0].rows) == 1
 
 
-def test_plan_unity_voicemail_dedupes_and_emits_ldap():
+def test_plan_unity_voicemail_keeps_duplicates_and_emits_ldap():
     df = _frame([
         _row(),  # alovelace, VM=Y
-        _row(),  # duplicate alias -> deduped
+        _row(),  # duplicate alias -> kept, flagged via warning
+        _row(**{"AD Username": "", "First Name": "Site", "Last Name": "Phone"}),
+        # no AD Username -> blank EmailAddress, excluded from LDAP only
         _row(**{"Voicemail (Y/N)": "N", "AD Username": "novm"}),  # excluded
     ])
     files = plan_unity_voicemail(df)
     names = sorted(f.filename for f in files)
     assert names == ["SA-UnityVoicemailImport.csv", "SA-UnityVoicemailLDAP.csv"]
     main = next(f for f in files if f.filename.endswith("Import.csv"))
-    assert len(main.rows) == 1  # deduped by Alias
+    assert len(main.rows) == 3  # duplicate alias kept, not dropped
     ldap = next(f for f in files if f.filename.endswith("LDAP.csv"))
     assert list(ldap.rows.columns) == ["alias", "LdapCcmUserId"]
-    assert ldap.rows.iloc[0]["alias"] == "alovelace"
+    assert list(ldap.rows["alias"]) == ["alovelace", "alovelace"]  # no-email row excluded
 
 
 def test_plan_functions_handle_empty_frame():

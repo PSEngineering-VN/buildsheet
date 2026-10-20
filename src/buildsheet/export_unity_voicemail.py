@@ -39,7 +39,7 @@ def load_station_review(xlsx_path: Path) -> pd.DataFrame:
 def wants_voicemail(val: str) -> bool:
     """Return ``True`` when the value indicates voicemail should be enabled."""
     v = (val or "").strip().lower()
-    return v in {"y", "yes"}
+    return v not in {"n", "no"}
 
 
 def build_row(rec: dict, cos_display_name: str) -> dict:
@@ -122,8 +122,15 @@ def plan_unity_voicemail(
             out_df["Extension"].astype(str).str.replace(r"\D", "", regex=True)
         )
 
-        # Dedupe by Alias (MailName mirrors Alias); Unity requires a non-empty alias
-        out_df = out_df.drop_duplicates(subset=["Alias"], keep="first")
+        # Unity requires a non-empty, unique alias; flag duplicates but keep every
+        # row in the import file so they can be resolved there.
+        dupe_mask = out_df.duplicated(subset=["Alias"], keep=False)
+        for alias in out_df.loc[dupe_mask, "Alias"].unique():
+            if alias:
+                print(
+                    f"WARNING: duplicate Unity alias '{alias}' in site '{site_name}' "
+                    "- review and rename before import"
+                )
         out_df = out_df[out_df["Alias"] != ""]
 
         token = site_token(site_name, site_abbrev_from_group(group))
@@ -131,8 +138,8 @@ def plan_unity_voicemail(
             ImportFile(f"{token}-UnityVoicemailImport.csv", UNITY_COLUMNS, out_df)
         )
 
-        # Secondary alias export for provisioning
-        ldap_df = out_df[["Alias"]].copy()
+        # Secondary alias export for provisioning; LDAP accounts require an email
+        ldap_df = out_df[out_df["EmailAddress"] != ""][["Alias"]].copy()
         ldap_df.rename(columns={"Alias": "alias"}, inplace=True)
         ldap_df["LdapCcmUserId"] = ldap_df["alias"]
         files.append(
