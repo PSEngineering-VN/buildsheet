@@ -98,9 +98,10 @@ function renderFiles() {
     block.className = "file-block";
 
     const header = document.createElement("div");
-    header.className = "file-header";
-    const title = document.createElement("strong");
-    title.textContent = `${file.filename} (${file.rows.length} rows)`;
+    header.className = "file-block-header";
+    const title = document.createElement("span");
+    title.className = "file-name";
+    title.innerHTML = `${file.filename} <span class="row-count">(${file.rows.length} rows)</span>`;
     const dl = document.createElement("button");
     dl.className = "secondary";
     dl.textContent = "Download CSV";

@@ -2,62 +2,71 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Buildsheet</title>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-<style>
-  body { font-family: system-ui, sans-serif; margin: 2rem; background: #f7f7f8; color: #1a1a1a; }
-  h1 { font-size: 1.4rem; }
-  section { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1.25rem; }
-  label { font-weight: 600; display: block; margin-bottom: .25rem; }
-  select, input[type=text] { padding: .4rem; margin-bottom: .75rem; }
-  button { padding: .5rem 1rem; border: none; border-radius: 6px; background: #2563eb; color: #fff; cursor: pointer; font-weight: 600; }
-  button:disabled { background: #aaa; cursor: default; }
-  button.secondary { background: #e5e7eb; color: #1a1a1a; }
-  table { border-collapse: collapse; width: 100%; margin-top: .5rem; font-size: .85rem; }
-  th, td { border: 1px solid #ddd; padding: 2px 4px; }
-  th { background: #f0f0f3; text-align: left; position: sticky; top: 0; }
-  td[contenteditable] { min-width: 60px; }
-  td[contenteditable]:focus { outline: 2px solid #2563eb; }
-  .file-block { margin-bottom: 2rem; }
-  .file-header { display: flex; align-items: center; justify-content: space-between; }
-  .table-wrap { max-height: 420px; overflow: auto; border: 1px solid #ddd; }
-  #status { color: #555; font-size: .9rem; }
-  #error { color: #b00020; font-weight: 600; }
-</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
 
-<h1>Buildsheet</h1>
+<header class="masthead">
+  <span class="mark" aria-hidden="true"></span>
+  <h1>Buildsheet</h1>
+  <p class="tagline">Discovery workbook &rarr; vendor import CSVs</p>
+</header>
 
-<section>
-  <label for="xlsx">1. Import spreadsheet</label>
-  <input type="file" id="xlsx" accept=".xlsx">
-  <div id="status"></div>
-  <div id="error"></div>
-</section>
+<main>
 
-<section id="selectSection" style="display:none">
-  <label for="vendor">2. Vendor</label>
-  <select id="vendor"></select>
-
-  <label for="subset">Export</label>
-  <select id="subset"></select>
-
-  <div id="cosWrap" style="display:none">
-    <label for="cos">Unity Voicemail COS Display Name (optional)</label>
-    <input type="text" id="cos" placeholder="leave blank for default">
+<section class="step" aria-labelledby="step1-label">
+  <div class="step-index">1</div>
+  <div class="step-body">
+    <label id="step1-label" for="xlsx">Import spreadsheet</label>
+    <p class="hint">Upload the Discovery Workbook or Zoom Buildsheet (.xlsx)</p>
+    <input type="file" id="xlsx" accept=".xlsx">
+    <p id="status" class="status" role="status"></p>
+    <p id="error" class="error" role="alert"></p>
   </div>
-
-  <button id="generate">Generate</button>
 </section>
 
-<section id="resultsSection" style="display:none">
-  <div class="file-header">
-    <h2>3. Review &amp; edit</h2>
-    <button id="downloadAll">Download all (.zip)</button>
+<section class="step" id="selectSection" style="display:none" aria-labelledby="step2-label">
+  <div class="step-index">2</div>
+  <div class="step-body">
+    <label id="step2-label" for="vendor">Choose export</label>
+
+    <div class="field-row">
+      <div class="field">
+        <label for="vendor" class="field-label">Vendor</label>
+        <select id="vendor"></select>
+      </div>
+      <div class="field">
+        <label for="subset" class="field-label">Export</label>
+        <select id="subset"></select>
+      </div>
+    </div>
+
+    <div id="cosWrap" class="field" style="display:none">
+      <label for="cos" class="field-label">Unity Voicemail COS display name</label>
+      <input type="text" id="cos" placeholder="leave blank for default">
+    </div>
+
+    <button id="generate">Generate</button>
   </div>
-  <div id="files"></div>
 </section>
+
+<section class="step" id="resultsSection" style="display:none" aria-labelledby="step3-label">
+  <div class="step-index">3</div>
+  <div class="step-body">
+    <div class="results-header">
+      <label id="step3-label">Review &amp; edit</label>
+      <button id="downloadAll" class="secondary">Download all as .zip</button>
+    </div>
+    <div id="files"></div>
+  </div>
+</section>
+
+</main>
 
 <script src="/static/app.js"></script>
 </body>
