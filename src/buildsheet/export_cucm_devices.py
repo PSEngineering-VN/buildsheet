@@ -172,7 +172,7 @@ def voicemail_partitions(group: pd.DataFrame) -> list[tuple[str, pd.DataFrame]]:
         return [("", group)]
 
     vm_series = clean_str_series(group["Voicemail (Y/N)"]).str.upper()
-    no_mask = vm_series == "N"
+    no_mask = vm_series.isin(["N", "NO"])
     yes_mask = ~no_mask  # blank/unspecified defaults to voicemail-enabled
 
     parts: list[tuple[str, pd.DataFrame]] = []

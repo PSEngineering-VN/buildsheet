@@ -78,6 +78,19 @@ def test_plan_devices_groups_by_site_and_model_with_vm_partition():
     assert any_file.columns == DEVICE_IMPORT_COLUMNS
 
 
+def test_plan_devices_vm_partition_accepts_yes_no_spelling():
+    df = _frame([
+        _row(**{"Voicemail (Y/N)": "Yes"}),
+        _row(**{"Voicemail (Y/N)": "No", "AD Username": "u2",
+                "Directory Number / Extension": "1001"}),
+    ])
+    files = {f.filename: f for f in plan_devices(df)}
+    assert "SA-8841DeviceImport.csv" in files
+    assert "SA-8841NoVMDeviceImport.csv" in files
+    assert len(files["SA-8841DeviceImport.csv"].rows) == 1
+    assert len(files["SA-8841NoVMDeviceImport.csv"].rows) == 1
+
+
 def test_plan_softphones_only_softphone_rows():
     df = _frame([
         _row(**{"Phone Model": "8841"}),
