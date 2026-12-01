@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Buildsheet</title>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem; background: #f7f7f8; color: #1a1a1a; }
+  h1 { font-size: 1.4rem; }
+  section { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1.25rem; }
+  label { font-weight: 600; display: block; margin-bottom: .25rem; }
+  select, input[type=text] { padding: .4rem; margin-bottom: .75rem; }
+  button { padding: .5rem 1rem; border: none; border-radius: 6px; background: #2563eb; color: #fff; cursor: pointer; font-weight: 600; }
+  button:disabled { background: #aaa; cursor: default; }
+  button.secondary { background: #e5e7eb; color: #1a1a1a; }
+  table { border-collapse: collapse; width: 100%; margin-top: .5rem; font-size: .85rem; }
+  th, td { border: 1px solid #ddd; padding: 2px 4px; }
+  th { background: #f0f0f3; text-align: left; position: sticky; top: 0; }
+  td[contenteditable] { min-width: 60px; }
+  td[contenteditable]:focus { outline: 2px solid #2563eb; }
+  .file-block { margin-bottom: 2rem; }
+  .file-header { display: flex; align-items: center; justify-content: space-between; }
+  .table-wrap { max-height: 420px; overflow: auto; border: 1px solid #ddd; }
+  #status { color: #555; font-size: .9rem; }
+  #error { color: #b00020; font-weight: 600; }
+</style>
+</head>
+<body>
+
+<h1>Buildsheet</h1>
+
+<section>
+  <label for="xlsx">1. Import spreadsheet</label>
+  <input type="file" id="xlsx" accept=".xlsx">
+  <div id="status"></div>
+  <div id="error"></div>
+</section>
+
+<section id="selectSection" style="display:none">
+  <label for="vendor">2. Vendor</label>
+  <select id="vendor"></select>
+
+  <label for="subset">Export</label>
+  <select id="subset"></select>
+
+  <div id="cosWrap" style="display:none">
+    <label for="cos">Unity Voicemail COS Display Name (optional)</label>
+    <input type="text" id="cos" placeholder="leave blank for default">
+  </div>
+
+  <button id="generate">Generate</button>
+</section>
+
+<section id="resultsSection" style="display:none">
+  <div class="file-header">
+    <h2>3. Review &amp; edit</h2>
+    <button id="downloadAll">Download all (.zip)</button>
+  </div>
+  <div id="files"></div>
+</section>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
