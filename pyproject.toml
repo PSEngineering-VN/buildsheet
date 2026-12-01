@@ -22,5 +22,8 @@ web = ["fastapi>=0.115", "uvicorn>=0.32", "python-multipart>=0.0.12"]
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+"buildsheet.web" = ["static/*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
