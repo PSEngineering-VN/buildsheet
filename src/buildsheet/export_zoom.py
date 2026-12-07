@@ -1,4 +1,4 @@
-"""Utilities for exporting Zoom-specific CSVs from the Verinext buildsheet.
+"""Utilities for exporting Zoom-specific CSVs from the Zoom buildsheet.
 
 This module centralises all Zoom-related exports, including:
 
@@ -58,7 +58,7 @@ warnings.filterwarnings(
     module="openpyxl",
 )
 
-DEFAULT_XLSX = "data/input/Verinext - Zoom Buildsheet.xlsx"
+DEFAULT_XLSX = "data/input/Zoom Buildsheet.xlsx"
 OUT_DIR = Path("data/output/zoom")
 
 

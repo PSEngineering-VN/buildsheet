@@ -61,8 +61,8 @@ def main():
         default=None,
         help=(
             "Path to the Excel workbook. Defaults: "
-            "CUCM -> data/input/Verinext - Discovery Workbook.xlsx, "
-            "Zoom -> data/input/Verinext - Zoom Buildsheet.xlsx"
+            "CUCM -> data/input/Discovery Workbook.xlsx, "
+            "Zoom -> data/input/Zoom Buildsheet.xlsx"
         ),
     )
     parser.add_argument(

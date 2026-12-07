@@ -21,8 +21,8 @@ python -m buildsheet --list              # list all available subsets
 ```
 
 Default input workbooks:
-- CUCM -> `data/input/Verinext - Discovery Workbook.xlsx`
-- Zoom -> `data/input/Verinext - Zoom Buildsheet.xlsx`
+- CUCM -> `data/input/Discovery Workbook.xlsx`
+- Zoom -> `data/input/Zoom Buildsheet.xlsx`
 
 Override with `-x/--xlsx path/to.xlsx`. Use `--cos "COS Display Name"` to override the CUCM Unity Voicemail COS.
 

@@ -18,7 +18,7 @@ from .export_cucm_users import export_users
 from .export_cucm_line_appear import export_line_appear
 from .export_unity_voicemail import export_unity_voicemail
 
-CUCM_DEFAULT_XLSX = Path("data/input/Verinext - Discovery Workbook.xlsx")
+CUCM_DEFAULT_XLSX = Path("data/input/Discovery Workbook.xlsx")
 OUTPUT_ROOT = Path("data/output/cisco_call_manager")
 
 CUCM_SUBSETS = {

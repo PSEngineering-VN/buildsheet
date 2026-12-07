@@ -14,10 +14,10 @@ FFUUNNCCTTIIOONNSS
         Parse CLI arguments and dispatch to the requested vendor exports.
 
 DDAATTAA
-    CCUUCCMM__DDEEFFAAUULLTT__XXLLSSXX = PosixPath('data/input/Verinext - Discovery Workboo...
+    CCUUCCMM__DDEEFFAAUULLTT__XXLLSSXX = PosixPath('data/input/Discovery Workbook.xlsx')
     CCUUCCMM__SSUUBBSSEETTSS = {'all': 'Run all CUCM exports (devices, softphones, non...
     SSUUBBSSEETTSS = {'all': 'Run all CUCM exports (devices, softphones, non-soft...
-    ZZOOOOMM__DDEEFFAAUULLTT__XXLLSSXX = 'data/input/Verinext - Zoom Buildsheet.xlsx'
+    ZZOOOOMM__DDEEFFAAUULLTT__XXLLSSXX = 'data/input/Zoom Buildsheet.xlsx'
 
 FFIILLEE
     buildsheet/cli.py
